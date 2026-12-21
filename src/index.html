@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#157761">
+<title>未来城校区 · 中国地质大学（武汉）三维漫游</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%23067e68'/%3E%3Cpath d='M4 28L16 9L23 21L29 14L37 28H32L29 22L22 31L16 18L10 28Z' fill='white'/%3E%3C/svg%3E">
+<style>/*style*/</style>
+</head>
+<body>
+<main id="app">
+  <canvas id="view" tabindex="0" aria-label="未来城三维校园，拖动旋转，W A S D 移动"></canvas>
+  <div id="pins"></div>
+  <header class="glass">
+    <svg id="mark" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <rect width="48" height="48" rx="14" fill="#087e69"/>
+      <path d="M6 30L19 10L28 24L33 17L43 33L37 32L33 26L27.5 34.5L19 19.5L12 30Z" fill="#fff"/>
+      <path d="M6 33L18.8 26L26 37L18.5 33L9 36.5Z" fill="#9ce3b4"/>
+    </svg>
+    <div><h1>未来城校区</h1><div class="sub">中国地质大学（武汉）</div></div>
+  </header>
+  <nav class="glass" aria-label="漫游模式">
+    <button id="air" aria-pressed="true" title="绕中心旋转，右键平移"><i data-i="air"></i>空中俯瞰</button>
+    <button id="walk" aria-pressed="false" title="第一人称步行"><i data-i="walk"></i>步行漫游</button>
+    <a id="fpvLink" href="fpv.html" title="黄昏航拍与自由飞行" aria-label="进入 FPV 飞行">FPV<span>飞行</span></a>
+  </nav>
+  <section class="tools glass" aria-label="视图设置">
+    <button id="labels" title="隐藏地点标注" aria-pressed="true"><i data-i="tags"></i></button>
+    <button id="light" title="切换到黄昏"><i data-i="sun"></i></button>
+    <button id="help" title="操作指南与资料来源"><i data-i="help"></i></button>
+    <button id="screen" title="全屏浏览"><i data-i="screen"></i></button>
+  </section>
+  <button id="north" class="glass" title="朝北">
+    <svg viewBox="-34 -34 68 68"><g id="ticks"></g>
+    <g id="needle">
+      <text text-anchor="middle" y="-18" fill="#203d39" font-size="10" font-weight="800">N</text>
+      <path d="M-6 3L0 -15L6 3L0 0Z" fill="#e55645"/>
+      <path d="M-6 3L0 17L6 3L0 0Z" fill="#587178"/>
+    </g></svg>
+  </button>
+  <section class="zoom glass" aria-label="镜头控制">
+    <button id="home" title="返回初始视角"><i data-i="home"></i></button>
+    <span></span>
+    <button id="plus" title="拉近"><i data-i="plus"></i></button>
+    <button id="minus" title="拉远"><i data-i="minus"></i></button>
+  </section>
+  <button id="mini" class="glass" title="展开校园地图">
+    <canvas width="600" height="468"></canvas>
+    <span><i data-i="expand"></i></span>
+  </button>
+  <section class="rail" aria-label="校园地点">
+    <button id="prev" title="上一组地点"><i data-i="prev"></i></button>
+    <div id="places"></div>
+    <button id="next" title="下一组地点"><i data-i="next"></i></button>
+  </section>
+  <div id="stick" aria-label="拖动摇杆行走"><div></div></div>
+  <div id="hint" role="status"></div>
+  <dialog id="info">
+    <button class="close" title="关闭"><i data-i="close"></i></button>
+    <h2>漫游指南</h2>
+    <section><h3><i data-i="air"></i>空中俯瞰</h3>
+    <p>拖动旋转视角，滚轮或双指缩放。按住右键拖动、双指平移，或用 W A S D 移动。双击地面可将镜头中心移到该处。</p></section>
+    <section><h3><i data-i="walk"></i>步行漫游</h3>
+    <p>用 W A S D 或方向键行走，按住 Shift 加速。拖动环顾四周，按 Q 或 E 转向。触屏上用左侧摇杆移动，右手滑动转向。</p></section>
+    <section><h3><i data-i="map"></i>快速到达</h3>
+    <p>选择地点缩略图或场景标注即可前往。地图支持按楼名、学院或用途搜索，按 / 直接搜索，用上下键选择，按回车前往。展开左下角地图也可以选点定位。按 H 回到初始视角，按 M 展开地图，按 Esc 关闭面板。</p></section>
+    <section><h3><i data-i="map"></i>对照实景</h3>
+    <p>在校园地图中选择校方全景，点「看实景」即可联网打开相应照片。部分建筑只有区域航拍。另可在<a href="https://map.cug.edu.cn/cmipsh5/#/" target="_blank" rel="noopener noreferrer">学校官方地图</a>中选择未来城校区，建议用手机竖屏查看。</p></section>
+    <details><summary>模型与照片来源</summary>
+      <p>三维模型依据公开规划图和照片手工近似重建，主要展示建筑外观。楼体尺度、局部道路和植被有简化，未复原室内与实时施工变化。</p>
+      <p>全部缩略图均截自本模型。非官方项目，尺寸仅供可视化参考。</p>
+      <p>建模参考了<a href="https://www.cug.edu.cn/info/10847/97498.htm" target="_blank" rel="noopener">校区总平面图</a>和同济设计的<a href="https://www.gooood.cn/library-of-china-university-of-geosciences-wuhan-future-city-campus-tjad.htm" target="_blank" rel="noopener">图书馆</a>、<a href="https://www.gooood.cn/en/3d-garden-school-of-environmental-studies-building-by-tjad.htm" target="_blank" rel="noopener">环境学院</a>项目资料。</p>
+    </details>
+  </dialog>
+  <dialog id="atlas">
+    <button class="close" title="关闭地图"><i data-i="close"></i></button>
+    <h2>校园地图</h2><button id="allCampus"><i data-i="air"></i>全校鸟瞰</button>
+    <div id="finder"><input id="searchPlace" type="search" aria-label="查找校园地点" placeholder="查找楼名、学院或用途" autocomplete="off" maxlength="42">
+      <span id="resultCount" role="status"></span>
+    </div>
+    <div id="results" aria-label="匹配地点"></div>
+    <div id="referenceBar">
+      <label for="refScene">校方全景</label>
+      <select id="refScene"></select>
+      <a id="openScene" target="_blank" rel="noopener noreferrer">看实景 <span aria-hidden="true">↗</span></a>
+    </div>
+    <div id="chart"><canvas width="1440" height="1122"></canvas></div>
+  </dialog>
+  <div id="loading"><div class="loader"></div><b>正在构建三维校园</b></div>
+</main>
+<script>/*bundle*/</script>
+</body>
+</html>

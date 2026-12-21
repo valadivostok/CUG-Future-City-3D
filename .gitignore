@@ -1,0 +1,13 @@
+node_modules/
+dist/
+work/
+*.log
+*.mp3
+*.mp4
+*.blend*
+__pycache__/
+output/fpv/*.json
+!output/fpv/music_analysis.json
+!output/fpv/flight_path.json
+!output/fpv/timeline.json
+!output/fpv/locations.json

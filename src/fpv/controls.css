@@ -1,0 +1,125 @@
+html,body{height:100%;margin:0;overflow:hidden;background:#092334;overscroll-behavior:none}
+#view{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:0}
+#fpv{
+  --edge:clamp(20px,3.3vw,72px);--ink:#f8fbff;--accent:#88eee0;--pane:rgba(10,25,34,.65);
+  position:fixed;z-index:10;inset:0;pointer-events:none;isolation:isolate;
+  font:500 15px/1.4 "Segoe UI","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;color:var(--ink);
+  font-variant-numeric:tabular-nums;user-select:none;transition:opacity .26s,visibility 0s;
+  -webkit-tap-highlight-color:transparent
+}
+#fpv *{box-sizing:border-box}
+#fpv [hidden],#fpv .fpv-free,#fpv.fpv-flying .fpv-auto,#fpv .fpv-touch{display:none}
+#fpv.fpv-flying .fpv-free:not(.fpv-touch){display:flex}
+#fpv.fpv-hidden{opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+#fpv.fpv-hidden *{pointer-events:none}
+body:has(#fpv.fpv-hidden) #view{cursor:none}
+body:has(#fpv.fpv-flying:not(.fpv-hidden)) #view{cursor:grab}
+body:has(#fpv.fpv-flying:not(.fpv-hidden)) #view:active{cursor:grabbing}
+#fpv::before,#fpv::after{content:"";position:absolute;inset:0 0 auto;z-index:-1;height:min(176px,25vh);background:linear-gradient(180deg,rgba(3,16,27,.68),transparent)}
+#fpv::after{inset:auto 0 0;height:min(245px,37vh);background:linear-gradient(0deg,rgba(1,15,24,.85),transparent)}
+#fpv a,#fpv button,#fpv input,#fpv .fpv-panel,#fpv [data-id=stick]{pointer-events:auto}
+#fpv a,#fpv button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:44px;height:44px;padding:0 11px;border-radius:24px;border:0;text-decoration:none;cursor:pointer;color:inherit;font:inherit;white-space:nowrap;background:none;transition:background .18s,color .18s;touch-action:manipulation}
+#fpv :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#fpv svg{width:22px;height:22px;flex-shrink:0}
+#fpv header,#fpv footer{position:absolute;left:max(var(--edge),env(safe-area-inset-left));right:max(var(--edge),env(safe-area-inset-right))}
+#fpv header{display:flex;align-items:center;gap:12px;top:calc(clamp(16px,3.8vh,42px) + env(safe-area-inset-top))}
+#fpv .fpv-title{margin-right:auto;text-shadow:0 1px 8px #081d3199}
+#fpv .fpv-title span{display:block;font-size:20px;font-weight:650;letter-spacing:.07em}
+#fpv .fpv-title small{display:block;opacity:.82;font-size:12px;letter-spacing:.08em}
+#fpv nav,#fpv header>button,#fpv header>a,#fpv [data-id=start],#fpv .fpv-panel,#fpv [data-id=notice],#fpv [data-id=lift]>button,#fpv [data-id=stick]{background:var(--pane);backdrop-filter:blur(16px);box-shadow:inset 0 0 0 1px #ffffff24,0 5px 22px #09102214}
+#fpv nav{display:flex;border-radius:27px;gap:2px;padding:4px}
+#fpv nav button{font-size:14px;gap:7px;height:36px;padding:0 16px;letter-spacing:.025em}
+#fpv nav svg{width:17px;height:17px}
+#fpv nav [aria-pressed=true]{background:#f4fbfa;color:#152c35;font-weight:650}
+#fpv [data-id=export]{padding:0 17px}
+#fpv [data-id=export] svg{width:19px}
+#fpv [data-id=start]{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:72px;height:72px;border-radius:50%;background:#071e324f;box-shadow:inset 0 0 0 1px #ffffffad,0 3px 16px #0c182c1c;backdrop-filter:blur(10px)}
+#fpv [data-id=start] svg{width:31px;height:31px}
+#fpv footer{bottom:calc(clamp(16px,3vh,36px) + env(safe-area-inset-bottom));text-shadow:0 1px 8px #05131f94}
+#fpv .fpv-caption,#fpv .fpv-row,#fpv .fpv-row>.fpv-auto{display:flex;align-items:center;gap:6px}
+#fpv.fpv-flying .fpv-row>.fpv-auto{display:none}
+#fpv .fpv-caption{height:36px}
+#fpv [data-id=chapters]{margin-left:-8px;min-width:0;justify-content:flex-start;gap:9px;max-width:calc(100% - 116px);padding:0 8px;text-shadow:inherit}
+#fpv [data-id=name]{font-size:21px;letter-spacing:.045em;font-weight:600;text-overflow:ellipsis;overflow:hidden}
+#fpv [data-id=number]{font:600 16px "Segoe UI",sans-serif;color:var(--accent)}
+#fpv [data-id=chapters] svg:last-child{width:18px;transition:transform .2s}
+#fpv [data-id=chapters][aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+#fpv output{margin-left:auto}
+#fpv output,#fpv .fpv-total{white-space:nowrap;font-size:14px;letter-spacing:.04em}
+#fpv .fpv-total{opacity:.74}
+#fpv .fpv-rail{position:relative;height:32px;display:flex;align-items:center}
+#fpv .fpv-rail::before{content:"";width:100%;height:4px;border-radius:4px;background:linear-gradient(to right,var(--accent) var(--at),#e2f6ff69 var(--at));box-shadow:0 1px 4px #07122052}
+#fpv [data-id=ticks]{position:absolute;inset:0;pointer-events:none}
+#fpv [data-id=ticks] i{position:absolute;top:calc(50% - 2px);width:3px;height:4px;background:#102a35c9}
+#fpv .fpv-rail::after{content:"";position:absolute;left:var(--at);transform:translateX(-50%);width:12px;height:12px;border-radius:50%;background:#f5fffe;box-shadow:0 1px 6px #07122085;pointer-events:none}
+#fpv input{margin:0;position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;touch-action:none}
+#fpv .fpv-rail:focus-within::before{height:6px}
+#fpv .fpv-row{gap:8px;margin-right:-10px}
+#fpv .fpv-space{flex:1}
+#fpv [data-id=play]{background:#f4fbfa;color:#142f3e;margin-right:5px}
+#fpv [data-id=rate]{font-size:16px;font-weight:600}
+#fpv .fpv-panel{padding:10px;max-height:calc(100% - 114px - env(safe-area-inset-bottom) - env(safe-area-inset-top));border-radius:18px;position:absolute;overflow:auto;overscroll-behavior:contain;background:#0c1f2ded;scrollbar-width:thin;scrollbar-color:#ffffff47 transparent}
+#fpv h2{font-size:14px;font-weight:600;letter-spacing:.075em;color:#bccee0;margin:8px 12px}
+#fpv .fpv-panel button{width:100%;height:auto;min-height:44px;padding:7px 12px;gap:14px;border-radius:10px;justify-content:flex-start}
+#fpv .fpv-panel button[aria-current=true]{color:var(--accent);background:#80e9d619}
+#fpv .fpv-panel small,#fpv .fpv-panel time{flex:none;opacity:.76;font-size:13px}
+#fpv .fpv-panel time{margin-left:auto}
+#fpv .fpv-panel span{white-space:normal;text-align:left}
+#fpv [data-id=chaptersMenu]{left:max(var(--edge),env(safe-area-inset-left));width:min(340px,100vw - 2 * var(--edge));bottom:calc(150px + env(safe-area-inset-bottom));max-height:calc(100% - 245px - env(safe-area-inset-bottom) - env(safe-area-inset-top))}
+#fpv [data-id=rateMenu]{width:138px;bottom:calc(98px + env(safe-area-inset-bottom));right:max(var(--edge),env(safe-area-inset-right));max-height:calc(100% - 192px - env(safe-area-inset-bottom) - env(safe-area-inset-top))}
+#fpv [data-id=exportMenu]{width:min(334px,100vw - 2 * var(--edge));right:max(var(--edge),env(safe-area-inset-right));top:calc(90px + env(safe-area-inset-top));padding:16px 19px 21px}
+#fpv [data-id=exportMenu] h2{margin:3px 0 18px;font-size:18px;color:#eef9ff}
+#fpv .fpv-panel [data-id=close]{width:44px;position:absolute;top:9px;right:8px;padding:0;justify-content:center}
+#fpv [data-id=download]{width:100%;background:var(--accent);color:#092838;border-radius:11px;font-weight:600}
+#fpv p{font-size:13px;margin:16px 0 9px;color:#d1e4ec}
+#fpv code{display:block;user-select:text;font:12.5px/1.5 Consolas,monospace;overflow-wrap:anywhere;background:#0003;border-radius:8px;padding:9px}
+#fpv [data-id=notice]{position:absolute;left:50%;transform:translateX(-50%);padding:12px 16px;bottom:calc(161px + env(safe-area-inset-bottom));width:max-content;max-width:86vw;border-radius:12px;font-size:14px}
+#fpv .fpv-free{min-width:0;font-size:14px}
+#fpv kbd{font:600 14px "Segoe UI",sans-serif;letter-spacing:.06em;background:#142a357a;border:1px solid #ffffff45;border-radius:6px;padding:3px 7px}
+#fpv [data-id=stick]{position:absolute;left:max(var(--edge),env(safe-area-inset-left));bottom:calc(76px + env(safe-area-inset-bottom));width:100px;height:100px;align-items:center;justify-content:center;border-radius:50%;touch-action:none}
+#fpv [data-id=stick] i{background:#fbffffe6;display:block;width:38%;height:38%;border-radius:50%}
+#fpv [data-id=lift]{position:absolute;right:max(var(--edge),env(safe-area-inset-right));bottom:calc(76px + env(safe-area-inset-bottom));gap:6px;flex-direction:column}
+#fpv [data-id=lift]>button{touch-action:none}
+#fpv [data-id=lift]>[data-id=fast]{padding:0 8px;font-size:13px}
+#fpv [data-id=lift]>.active{background:#81ecd3;color:#103341}
+@media (hover:hover){
+  #fpv button:hover,#fpv a:hover{background-color:#436273a3}
+  #fpv nav [aria-pressed=true]:hover,#fpv [data-id=play]:hover,#fpv [data-id=download]:hover{background:#d9fffa}
+  #fpv [data-id=start]:hover{background:#173744a6}
+}
+@media (pointer:coarse),(max-width:730px){
+  #fpv.fpv-flying .fpv-touch{display:flex}
+  #fpv.fpv-flying .fpv-keys{display:none}
+}
+@media(max-width:730px){
+  #fpv{--edge:16px}
+  #fpv header{gap:7px;top:calc(15px + env(safe-area-inset-top))}
+  #fpv .fpv-title{display:none}
+  #fpv nav{margin-right:auto;gap:0}
+  #fpv nav button{padding:0 13px;font-size:13px}
+  #fpv nav svg,#fpv [data-id=export] span{display:none}
+  #fpv [data-id=export]{padding:0 10px}
+  #fpv [data-id=start]{width:60px;height:60px}
+  #fpv [data-id=name]{font-size:17px}
+  #fpv [data-id=chapters]{gap:6px}
+  #fpv [data-id=number]{font-size:14px}
+  #fpv .fpv-total,#fpv output{font-size:13px}
+  #fpv .fpv-row{gap:3px}
+  #fpv .fpv-rail{height:38px}
+}
+@media(max-width:360px){
+  #fpv{--edge:10px}
+  #fpv header{gap:4px}
+  #fpv nav button{padding:0 7px}
+  #fpv [data-id=chapters] svg:first-child{display:none}
+}
+@media(max-height:500px){
+  #fpv header{top:calc(9px + env(safe-area-inset-top))}
+  #fpv footer{bottom:calc(5px + env(safe-area-inset-bottom))}
+  #fpv .fpv-rail{height:24px}
+  #fpv .fpv-caption{height:27px}
+  #fpv [data-id=chaptersMenu],#fpv [data-id=rateMenu]{bottom:calc(68px + env(safe-area-inset-bottom));max-height:calc(100% - 132px - env(safe-area-inset-bottom) - env(safe-area-inset-top))}
+  #fpv [data-id=exportMenu]{top:calc(61px + env(safe-area-inset-top));max-height:calc(100% - 67px - env(safe-area-inset-bottom))}
+  #fpv [data-id=stick],#fpv [data-id=lift]{bottom:calc(54px + env(safe-area-inset-bottom))}
+}
+@media(prefers-reduced-motion:reduce){#fpv,#fpv *{transition:none!important}}
