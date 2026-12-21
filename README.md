@@ -40,4 +40,4 @@ npm run dev
 
 原创代码采用 [MIT](LICENSE)，自制模型和渲染图采用 [CC BY 4.0](LICENSE-ASSETS.md)。第三方库见 [THIRD-PARTY.txt](THIRD-PARTY.txt)。学校名称、标志和参考资料权利归各自权利人所有。项目不代表校方。
 
-欢迎通过 Issues 提交位置、外观和路线修正。提交 PR 请附对比图与资料出处，避免提交音乐、未获授权的素材或本地生成文件。
+
