@@ -1,3 +1,8 @@
+import {limestoneQuay,lowBank,forecourt} from './library-banks.js'
+import {deckY} from './east-footbridge.js'
+import {eastSpan} from './east-span.js'
+import {conferenceHall} from './library-east.js'
+import {hallX,hallNorth,southEdge,eastToe,eastLevel,eastSteps,terraces} from './library-east-plan.js'
 import {limestone,windowBox,paving,turfBox} from './library-finish.js'
 import * as T from 'three'
 import {scene,inside,canvas,texture,box,cyl,bar,block,tree,bush,lamp,pt,PI,clamp,sphere,TAU} from './world.js'
@@ -12,7 +17,7 @@ function facade(x,z,a){
     build(px,y,pz,w,h,d,col,a)
   }
 }
-function curtain(x,z,a,w,y0,y1,cols,rows){
+function curtain(x,z,a,w,y0,y1,cols,rows,pane=windowBox){
   const put=facade(x,z,a),h=(y1-y0)/rows,d=w/cols
   const tall=y1-y0>28
   const panes=tall?['#294455','#325771','#446e88','#487ca0','#5988a6','#6596b7']:windows
@@ -21,7 +26,7 @@ function curtain(x,z,a,w,y0,y1,cols,rows){
     const u=(i+.5)*d-w*.5
     for(let j=0;j<rows;j++){
       const index=tall?Math.floor((j+.5+.46*Math.sin(i+j*.5))*panes.length/rows):(i*3+j)%5
-      put(u,y0+h*(j+.5),0,d-.05,h-.053,.1,panes[index],windowBox)
+      put(u,y0+h*(j+.5),0,d-.05,h-.053,.1,panes[index],pane)
     }
     put(u-d*.5,y0+h*rows*.5,.09,.087,y1-y0,tall?.4:.23,frame)
   }
@@ -286,10 +291,13 @@ function entry(){
     }
     bank.closePath()
     curveBanks.push(bank.getPoints().map(v=>[v.x,-v.y]))
+    limestoneQuay(bank.curves[0].getPoints(12).map(v=>[v.x,-v.y]),s)
     const walk=new T.Mesh(new T.ExtrudeGeometry(bank,{bevelEnabled:false,depth:.54}),new T.MeshLambertMaterial({color:'#d2ccbf'}))
     walk.rotation.x=-PI/2;walk.position.y=-.43;walk.receiveShadow=true
     scene.add(walk)
   }
+  lowBank()
+  forecourt()
   box(0,.035,-46.5,14,.17,5,'#d5cec0')
   for(let i=-15;i<=15;i++)box(i*2.4,.126,-46.5,.46,.018,5,'#aba8a1')
   for(let {start,stop,y} of flights){
@@ -408,30 +416,22 @@ function podium(){
   slope(-1,-5,-2.7,'stair')
   slope(-1,-2.7,2,'seat')
   slope(-1,2,21,'grass')
-  for(let [from,to,kind] of [[-29,-17,'grass'],[-17,-14.5,'stair'],[-14.5,-10,'seat'],[-10,-8.2,'grass'],[8.2,10,'grass'],[10,14.5,'seat'],[14.5,17,'stair'],[17,21,'grass']]){
-    slope(1,from,to,kind)
+  conferenceHall(deck,curtain)
+  for(const band of eastSteps)slope(1,...band)
+  for(const {x,z,depth,t} of terraces){
+    const top=deck*(1-t)+.27
+    paving(x,top-.32,z,1.24,.64,depth,tile)
+    box(x+.59,top-.025,z,.084,.063,depth,trim)
   }
-  paving(53,.02,0,32,.055,16.44,tile)
-  for(let i=0;i<8;i++)box(39+4*i,.055,0,.095,.022,16.4,'#b8b2aa')
-  curtain(37.1,0,-PI/2,16.4,.12,8.8,10,3)
-  box(34.35,9.15,0,5.8,.7,16.4,pale)
-  for(let side of [-1,1]){
-    box(34.35,6.95,side*8,5.78,4.24,.38,pale)
-    box(37.4,1.65,side*1.5,.2,3.23,.12,trim)
-    windowBox(37.48,1.65,side*.74,.14,3.23,1.43,'#253e49')
-    box(37.62,1.45,side*.14,.086,.97,.049,'#b1b3aa')
-    box(37.59,1.68,side*.75,.045,.12,1.41,'#4f8492')
-    for(let i=0;i<3;i++)box(37.29,3.25+i*1.13,side*4.5,.16,.086,6.87,frame)
-  }
-  block(37,0,.36,16.4)
   for(let z of [-29,21]){
     for(let s of [-1,1])block(s*(37+run(s)/2),z,run(s),.16)
   }
   entry()
 }
-function run(s){return s>0?30:22}
+function run(s){return s>0?eastToe-37:22}
 function slope(s,z0,z1,kind){
-  const length=run(s), x=s*(37+length*.5),z=(z0+z1)/2,d=z1-z0
+  const start=s>0?hallX:37,length=37+run(s)-start
+  const x=s*(start+length*.5),z=(z0+z1)/2,d=z1-z0
   const a=-s*Math.atan2(deck,length)
   const width=Math.hypot(length,deck)
   if(kind==='grass'){
@@ -439,39 +439,39 @@ function slope(s,z0,z1,kind){
     for(const v of [z0+.09,z1-.09]){
       box(x,deck/2+.08,v,width,.35,.19,trim,0,0,a)
     }
-    for(let i=0;i<3;i++){
+    if(s<0)for(let i=0;i<3;i++){
       const dx=length*(i*2+1)/6
-      box(s*(37+dx),deck*(1-dx/length)+.1,z,.32,.25,d*.72,tile)
-      box(s*(37+dx+.56),deck*(1-dx/length)+.09,z,.85,.43,d*.65,'#719049')
+      box(s*(start+dx),deck*(1-dx/length)+.1,z,.32,.25,d*.72,tile)
+      box(s*(start+dx+.56),deck*(1-dx/length)+.09,z,.85,.43,d*.65,'#719049')
       const count=Math.ceil(d*.65)
-      for(let j=0;j<count;j++)bush(s*(37+dx+.55),deck*(1-dx/length)+.26,z+(j-(count-1)*.5)*.96,.53,.29,.51,j%3===1?'#536837':'#68763d')
+      for(let j=0;j<count;j++)bush(s*(start+dx+.55),deck*(1-dx/length)+.26,z+(j-(count-1)*.5)*.96,.53,.29,.51,j%3===1?'#536837':'#68763d')
     }
   }else{
     const steps=kind==='stair'?30:10
     for(let i=0;i<steps;i++){
       const h=deck*(steps-i)/steps
-      const u=s*(37+(i+.5)*length/steps)
+      const u=s*(start+(i+.5)*length/steps)
       paving(u,h*.5,z,length/steps+.002,h,d,kind==='seat'?'#dad8d3':'#d3d2cd')
       box(u+s*(length/steps*.5-.04),h-.015,z,.095,.033,d,'#e2e0d7')
     }
-    paving(s*(37+length+1.65),.012,z,3.33,.06,d,'#d7d4cb')
+    paving(s*(start+length+1.65),.012,z,3.33,.06,d,'#d7d4cb')
     if(kind==='seat'){
       const sign=z<0&&s>0?-1:1
       const edge=z+(s<0?1:-sign)*(d/2+.13)
       for(let i=0;i<3;i++){
         const dx=length*(i+.67)/3,base=deck*(1-dx/length)
-        box(s*(37+dx),base+.34,edge,.19,.64,.19,'#464c4c')
-        box(s*(37+dx),base+.42,edge,.2,.34,.2,'#f1ebdb')
+        box(s*(start+dx),base+.34,edge,.19,.64,.19,'#464c4c')
+        box(s*(start+dx),base+.42,edge,.2,.34,.2,'#f1ebdb')
       }
     }
   }
   for(const v of [z0,z1]){
-    if(![-29,21,-8.2,8.2].includes(v))continue
+    if(v!==-29&&v!==21)continue
     // Close the triangular ends of the sloped lawn without floating edges.
     const end=new T.Shape()
     end.moveTo(0,0);end.lineTo(0,deck);end.lineTo(length*s,0);end.closePath()
     const wall=new T.Mesh(new T.ExtrudeGeometry(end,{bevelEnabled:false,depth:.18}),new T.MeshLambertMaterial({color:pale}))
-    wall.position.set(s*37,0,v-.09)
+    wall.position.set(s*start,0,v-.09)
     wall.castShadow=wall.receiveShadow=true
     scene.add(wall)
   }
@@ -487,24 +487,26 @@ export function library(){
   shore()
 }
 export function bridgeY(z){
-  const t=clamp((z+90)/41,0,1)
+  const t=clamp((z+84)/35,0,1)
   return landing*t+1.35*Math.sin(t*PI)
 }
 import {shore,shoreLevel} from './shore.js'
 export function surface(x,z){
+  if(x>=eastToe&&x<=69&&z>=hallNorth&&z<=southEdge(eastToe))return .05
   if(z>=16.65&&z<31.58&&Math.abs(x)<12.58)return .05
-  if(Math.abs(x)<=7&&z>=-90&&z<=-49)return bridgeY(z)
+  if(Math.abs(x)<=7&&z>=-84&&z<=-49)return bridgeY(z)+(Math.abs(x)>4.75?.1:0)
+  if(z>=-44&&z< -29&&Math.abs(x)>=12&&Math.abs(x)<39)return .082
   if(Math.abs(x)<=39&&z>=-49&&z<=stairBase)return landing
-  if(z>=-49&&z<=-28&&Math.abs(x)>39&&Math.abs(x)<70&&curveBanks.some(p=>inside(x,z,p)))return .11
+  if(z>=-49&&z<=-28&&Math.abs(x)>39&&Math.abs(x)<70&&curveBanks.some(p=>inside(x,z,p)))return Math.max(.11,shoreLevel(x,z))
   if(z>stairBase&&z<stairTop&&Math.abs(x)<stairHalf(z)+2.25){
     return flights.find(step=>step.stop>=z)?.y??deck
   }
   if(z>=stairTop&&z<=21&&Math.abs(x)<37+run(Math.sign(x))){
-    if(x>=37&&Math.abs(z)<8.2)return .05
+    if(x>=37)return eastLevel(x,z,deck)
     const ratio=clamp(1-(Math.abs(x)-37)/run(x),0,1)
     if(Math.abs(x)>37){
-      const rough=x<0?z>-2.7&&z<2:Math.abs(z)>10&&Math.abs(z)<14.5
-      const stair=x<0?z>=-5&&z<=-2.7:Math.abs(z)>=14.5&&Math.abs(z)<=17
+      const rough=z>-2.7&&z<2
+      const stair=z>=-5&&z<=-2.7
       if(rough||stair){
         const steps=stair?30:10
         return deck*Math.ceil(ratio*steps)/steps
@@ -512,17 +514,15 @@ export function surface(x,z){
     }
     return deck*ratio
   }
-  if(Math.abs(z+80)<3.1&&x>=73&&x<=108)return crossDeck(x)
+  const raised=deckY(x,z)
+  if(raised>0)return raised
   if(Math.hypot(x+128,z+12)<16.8)return Math.max(plazaLevel(x,z),shoreLevel(x,z))
   return shoreLevel(x,z)
 }
-function crossDeck(x){
-  return .95*Math.sin((x-73)*PI/35)+.07
-}
 function bridge(){
   const profile=new T.Shape()
-  profile.moveTo(-90,-.55)
-  for(let i=-90;i<=-49;i++)profile.lineTo(i,bridgeY(i)-.19)
+  profile.moveTo(-84,-.55)
+  for(let i=-84;i<=-49;i++)profile.lineTo(i,bridgeY(i)-.19)
   profile.lineTo(-49,-.55);profile.lineTo(-55,-.55)
   profile.absellipse(-66,-.22,11,1.16,0,PI,false,0)
   profile.lineTo(-77,-.55);profile.closePath()
@@ -532,11 +532,15 @@ function bridge(){
     const q=t=>[6.87*s,-.22+1.22*Math.sin(t),-66+11.1*Math.cos(t)]
     for(let i=0;i<42;i++)bar(q(i*PI/42),q((i+1)*PI/42),.17,trim)
   }
-  for(let i=0;i<41;i++){
-    const z=i-90,h=bridgeY(z),h2=bridgeY(z+1),y=(h+h2)*.5
-    box(0,y-.21,z+.5,14,.42,1.017,'#757479',0,-Math.atan(h2-h))
+  // 72430209/b and t50.4. End the rails and slope south of the zebra
+  // crossing. In the old alignment both rail collisions blocked the road.
+  for(let i=0;i<35;i++){
+    const z=i-84,h=bridgeY(z),h2=bridgeY(z+1),y=(h+h2)*.5
+    const a=-Math.atan(h2-h),len=Math.hypot(1,h2-h)
+    const slab=(x,w,t,top,c,put=box)=>put(x,y+top-t*Math.cos(a)/2,z+.5-t*Math.sin(a)/2,w,t,len+.002,c,0,a)
+    slab(0,14,.42,0,'#757479')
     // A narrow offset keeps the default walking line free of the median.
-    if(i>=3&&i<36&&(i<10||i>12)){
+    if(i>=1&&i<31&&(i<6||i>8)){
       box(1.27,y+.077,z+.5,1.23,.18,1.03,'#b0a894',0,-Math.atan(h2-h))
       bush(1.27,y+.41,z+.5,.65,.34,.81,i%2?'#819b33':'#799532')
     }
@@ -545,35 +549,28 @@ function bridge(){
       bar([x,h+.19,z],[x,h2+.19,z+1],.34,'#bfb9ad')
       bar([x,h+1.09,z],[x,h2+1.09,z+1],.15,'#264b57')
       bar([x,h+.96,z],[x,h2+.96,z+1],.081,'#365866')
-      box(5.85*s,y-.02,z+.5,2.19,.24,1.015,tile,0,-Math.atan(h2-h))
+      slab(5.84*s,2.18,.24,.1,tile,paving)
+      slab(4.79*s,.115,.145,.112,'#c7c5b9')
+      slab(4.566*s,.112,.015,.008,'#eae6db')
+      if(i%4===0)box(5.85*s,h+.106,z+.059,1.992,.016,.165,'#aaa39b',0,a)
+      if(i>=15&&i<19)slab(x,.324,.83,1.02,'#d7c7ac')
       if(i%4===0){
         box(x,h+.62,z,.56,1.16,.6,pale)
         box(x,h+1.23,z,.65,.14,.69,trim)
         box(x-.29*s,h+.67,z,.035,.7,.41,'#64807e')
       }
       for(let k=0;k<4;k++)box(x,h+.61+(h2-h)*k/4,z+k/4,.052,.72,.052,frame)
-      if(i%12===4)lamp(x,z,h,true)
+      if(i===0||i===32)lamp(x,z,h,true)
+      if(i===34){
+        box(x,h2+.62,z+1,.56,1.16,.6,pale)
+        box(x,h2+1.23,z+1,.65,.14,.69,trim)
+      }
     }
   }
-  for(const s of [-1,1])block(6.66*s,-69.5,.48,41)
-  block(1.27,-83.5,1.23,7)
-  block(1.27,-65.5,1.23,23)
-  // Independent pedestrian bridge at t35.5. Align slab tops and both
-  // guards to the same walk profile. Rail collisions stop side exits.
-  for(const s of [-1,1])block(90.5,-80+s*3,35,.128)
-  for(let x=73;x<108;x++){
-    const a=crossDeck(x),b=crossDeck(x+1),tilt=Math.atan2(b-a,1)
-    const y=(a+b)/2,t=.218
-    box(x+.5+t*Math.sin(tilt),y-t*Math.cos(tilt),-80,Math.hypot(1,b-a)+.003,t*2,6.3,tile,0,0,tilt)
-    for(const s of [-1,1]){
-      const z=-80+s*3
-      cyl(x,y+.54+(a-b)*.5,z,.053,1.08,frame)
-      if(x===107)cyl(x+1,b+.54,z,.053,1.08,frame)
-      for(const h of [.12,.69,1.04])bar([x,a+h,z],[x+1,b+h,z],h===1.04?.098:.048,frame)
-      for(const q of [.25,.5,.75])box(x+q,a+(b-a)*q+.41,z,.028,.59,.028,frame)
-      bar([x,a+.047,z+s*.025],[x+1,b+.047,z+s*.025],.133,'#b7b7ab')
-    }
-  }
+  for(const s of [-1,1])block(6.66*s,-66.5,.48,35)
+  block(1.27,-80.5,1.23,5)
+  block(1.27,-64,1.23,22)
+  eastSpan()
 }
 // 71590140 r/b/d + 71472799 l + t16.4. East is the lake, west the raised lawn.
 const plazaStart=1.46, plazaRise=.15, plazaStep=.405

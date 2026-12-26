@@ -1,6 +1,7 @@
 // 71590160/r. Two bicycle slopes run under the dormitory entrance landing.
 // Only the outside mouths are accessible. Elevations are visual estimates.
 import {PI,box,cyl,sphere,bar,block,sign,bush,tree} from './world.js'
+import {residentialFronts,diningFronts} from './living-court.js'
 
 const axis=-92, stairTop=51, stairStart=46.68, deckEnd=61, tail=73
 const rise=1.8, mid=2.4, edge=6.04, side=9.44
@@ -47,6 +48,7 @@ function ball(x,z){
   block(x,z,.52,.52)
 }
 export function residenceEntry(fill,panels){
+  residentialFronts(fill)
   fill(axis,51.05,26.4,20.1,'#cac7ba')
   fill(axis,67,12.28,12,'#c2bdb0')
   fill(axis,42,4.83,2.15,asphalt)
@@ -183,7 +185,7 @@ export function residentialLane(fill,path,circle,crossing){
     })
     path([...bend,[86.5+s*2.85,40.86]],asphalt)
     path(bend,trim,.16)
-    crossing(86.5+s*7.45,36)
+    crossing(s<0?79.05:105,36)
     for(const z of [42.2,43.4,44.6]){
       const x=86.5+s*4.61
       cyl(x,.304,z,.167,.608,'#9d9f9a')
@@ -235,6 +237,12 @@ export function diningGarden(fill){
         }
       }
     }
-    for(let i=0;i<22;i++)bush(s*(39.9+1.77*i),.52,46.25,1.19,.65,.95,i%2?'#567f45':'#648e42')
+    // Keep the existing shrub count and random stream. The two returns
+    // flank the doorway instead of closing the walk from the crossing.
+    for(let i=0;i<22;i++){
+      const x=59.5+(i<11?-1:1)*(4.19+1.54*(i%11))
+      bush(s*x,.52,46.25,1.19,.65,.95,i%2?'#567f45':'#648e42')
+    }
   }
+  diningFronts(fill)
 }

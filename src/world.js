@@ -7,7 +7,7 @@ export const PI=Math.PI, TAU=PI*2, clamp=T.MathUtils.clamp, mix=T.MathUtils.lerp
 let seed=73254
 // Give the campus planting pass an independent starting point. Changes to
 // local materials or planters must not move trees on the other side of campus.
-export function seedPlanting(){seed=58312691}
+export function seedPlanting(state=58312691){seed=state}
 export function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
 export const pick=a=>a[Math.floor(rand()*a.length)]
 export const pt=(x,z,a,u,v)=>[x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a)+v*Math.cos(a)]
@@ -35,10 +35,16 @@ export function block(cx,cz,w,d,a=0,house=false,height=18){
   solids.push(body)
   if(house){buildings.push(body);sightBlocks.push(body)}
 }
-const matt=new T.MeshLambertMaterial(), light=new T.MeshBasicMaterial(), cube=new T.BoxGeometry(), cylinder=new T.CylinderGeometry(1,1,1,10), ball=new T.SphereGeometry(1,12,9), stone=new T.DodecahedronGeometry(1,0)
+const matt=new T.MeshStandardMaterial({roughness:.84}), light=new T.MeshBasicMaterial(), cube=new T.BoxGeometry(), cylinder=new T.CylinderGeometry(1,1,1,10), ball=new T.SphereGeometry(1,12,9), stone=new T.DodecahedronGeometry(1,0)
+// Only the known trim palette is metal. Stone and bronze-coloured masonry
+// stay dielectric, even when the original geometry uses thin boxed pieces.
+const metal=new T.MeshStandardMaterial({roughness:.39,metalness:.54})
+metal.name='金属栏杆与型材'
+const trims=new Set(['#34474e','#667379','#b7c5ca','#596971','#b9c2c2','#80898a','#364849','#a7aba5','#9d9d91','#70818a','#bfc5bf','#d9e1e3','#e2ebf1','#235949','#20645d','#596968','#839493','#243846'])
 const batches=new Map(), obj=new T.Object3D()
 const up=new T.Vector3(0,1,0)
-function instance(shape,material,x,y,z,w,h,d,color,a=0,b=0,r=0,casts=true){
+function instance(shape,material,x,y,z,w,h,d,color,a=0,b=0,r=0,casts=true,twig=false){
+  if(material===matt&&Math.min(w,h,d)<.22&&trims.has(color))material=metal
   const cell=160
   const key=shape.id+'-'+material.id+'-'+casts+'-'+Math.floor((x+45)/cell)+'-'+Math.floor((z+25)/cell)
   if(!batches.has(key))batches.set(key,{shape,material,casts,data:[]})
@@ -50,9 +56,8 @@ function instance(shape,material,x,y,z,w,h,d,color,a=0,b=0,r=0,casts=true){
   // Sort very thin trim to the tail of the existing batch, so distant
   // views can omit it by reducing instance count without reallocating a buffer.
   const small=(w<.24?1:0)+(h<.24?1:0)+(d<.24?1:0)
-  const trim=shape===cube&&material===matt&&small>=2&&Math.max(w,h,d)<15
-  const twig=shape===stem&&w<.097
-  batches.get(key).data.push([obj.matrix.clone(),new T.Color(color),trim||twig])
+  const trim=shape===cube&&(material===matt||material===metal)&&small>=2&&Math.max(w,h,d)<15
+  batches.get(key).data.push([obj.matrix.clone(),new T.Color(color),trim||twig||shape===blades])
 }
 export function box(x,y,z,w,h,d,color,a,b,r){instance(cube,matt,x,y,z,w,h,d,color,a,b,r)}
 export function materialBox(material,x,y,z,w,h,d,color,a,b,r){
@@ -81,9 +86,10 @@ export function flush(){
     mesh.castShadow=casts;mesh.receiveShadow=true
     scene.add(mesh)
     if(shape===leaf)detailLayer(mesh)
-    if(detail>24){
+    if(shape===blades)mesh.name="林下地被"
+    if(detail>24||shape===blades){
       mesh.computeBoundingSphere()
-      detailBatches.push({mesh,full:data.length,far:data.length-detail,near:true})
+      detailBatches.push({mesh,full:data.length,far:data.length-detail,near:true,cover:shape===blades})
     }
   }
   batches.clear()
@@ -131,11 +137,11 @@ function foliageMap(){
     }
   }
   function tips({u,v,light}){
-    const count=8+random()*11
+    const count=5+random()*6
     for(let i=0;i<count;i++){
       const r=24*Math.sqrt(random()),t=random()*TAU
       const px=u+r*Math.cos(t),py=v+r*Math.sin(t)
-      const L=4.3+random()*7.2,W=L*(.31+.32*random())
+      const L=2.9+random()*5.8,W=L*(.31+.32*random())
       const tone=Math.round(Math.min(255,light+random()*91))
       const angle=t+random()*.87
       c.fillStyle='rgb('+tone+','+tone+','+(tone-10)+')'
@@ -148,8 +154,8 @@ function foliageMap(){
   }
   // Offset the shoots and draw all of the twigs first. A single radial
   // origin would read as a dark star, repeated on every spray.
-  for(let j=0;j<55;j++){
-    const a=j*2.399963,length=(j<21?13:27)+random()*(j<21?22:34)
+  for(let j=0;j<19;j++){
+    const a=j*2.399963,length=(j<6?13:27)+random()*(j<6?22:34)
     const u=(random()-.5)*68,v=(random()-.5)*68
     spray(256+u,256+v,a,length,2,113+random()*56)
   }
@@ -193,7 +199,7 @@ function crown(n,radius,offset){
   return g
 }
 const leaf=crown(9,1.09,.515),distantLeaf=crown(4,1.315,.325)
-const leafMat=new T.MeshLambertMaterial({
+const leafMat=new T.MeshStandardMaterial({roughness:.94,
   map:foliageMap(),side:T.DoubleSide,alphaTest:.34,vertexColors:true
 })
 leafMat.onBeforeCompile=shader=>{
@@ -209,16 +215,16 @@ function detailLayer(mesh){
   mesh.boundingSphere.radius+=3.5
   leafCells.push(mesh)
 }
-export function sceneLOD(eye){
+export function sceneLOD(eye,ratio=1){
   // Test distance to the full bounding sphere. Keep the full sphere even
   // when the count has been reduced. A 25 m hysteresis prevents flicker.
   for(const batch of detailBatches){
-    const distance=batch.mesh.boundingSphere.distanceToPoint(eye)
-    batch.near=distance<(batch.near?165:140)
+    const distance=batch.mesh.boundingSphere.distanceToPoint(eye)/ratio
+    batch.near=distance<(batch.cover?(batch.near?52:42):(batch.near?165:140))
     batch.mesh.count=batch.near?batch.full:batch.far
   }
   for(const mesh of leafCells){
-    const near=mesh.boundingSphere.distanceToPoint(eye)<(mesh.geometry===leaf?142:126)
+    const near=mesh.boundingSphere.distanceToPoint(eye)<ratio*(mesh.geometry===leaf?142:126)
     mesh.geometry=near?leaf:distantLeaf
   }
 }
@@ -260,20 +266,69 @@ function bark(){
     }
   }
   const m=texture(c);m.anisotropy=2
-  return new T.MeshLambertMaterial({map:m})
+  return new T.MeshStandardMaterial({map:m,roughness:.92})
 }
 const stemMat=bark()
-function branch(x,y,z,dx,dy,dz,r,tint){
+function branch(x,y,z,dx,dy,dz,r,tint,twig=true){
   const v=new T.Vector3(dx,dy,dz),length=v.length()
   instance(stem,stemMat,x+dx*.5,y+dy*.5,z+dz*.5,r,length,r,tint,
-    new T.Quaternion().setFromUnitVectors(up,v.normalize()))
+    new T.Quaternion().setFromUnitVectors(up,v.normalize()),0,0,true,twig)
 }
-const green=['#78993d','#568044','#81a54c','#467046','#56834b','#89a94a','#487c52','#98af46','#62823d','#7c964c','#40765b']
-export function bush(x,y,z,w,h,d,col=pick(green)){instance(leaf,leafMat,x,y,z,w,h,d,col,rand()*PI)}
+// Secondary planting uses explicit angles, never the campus random stream.
+// The same cut-out batches serve individual thickets and the upper canopy.
+export function leafPatch(x,y,z,w,h,d,col,yaw,tilt=0,roll=0){
+  instance(leaf,leafMat,x,y,z,w,h,d,col,yaw,tilt,roll)
+}
+// Eight tapered leaf blades start close to the soil, then bow outwards.
+// A shared indexed mesh retains the same profile after GLB baking.
+function bladeFan(){
+  const p=[],colors=[],idx=[]
+  for(let j=0;j<8;j++){
+    const a=j*2.399963,l=.36+.57*(j%5)/4,h=1.06-.57*l+.12*Math.sin(3*j)
+    const x=Math.cos(a),z=Math.sin(a),k=p.length/3
+    for(const [r,w,y,shade] of [[.045,-.036,0,.31],[.045,.036,0,.31],[l*.36,-.079,h*.77,.84],[l*.36,.079,h*.77,.84],[l,0,h,1.23]]){
+      p.push(r*x-w*z,y,r*z+w*x)
+      colors.push(shade,shade,shade*.85)
+    }
+    idx.push(k,k+2,k+1,k+1,k+2,k+3,k+2,k+4,k+3)
+  }
+  const mesh=new T.BufferGeometry()
+  mesh.setAttribute('position',new T.Float32BufferAttribute(p,3))
+  mesh.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  mesh.setIndex(idx);mesh.computeVertexNormals()
+  return mesh
+}
+const blades=bladeFan(),bladeMat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.98})
+export function groundTuft(x,y,z,r,height,tint,yaw){
+  instance(blades,bladeMat,x,y-.018,z,r,height,r*.86,tint,yaw,0,0,false)
+}
+const green=['#769345','#608641','#83984a','#4e7842','#5b8045','#8b9d4c','#517649','#91a748','#6a8939','#779043','#457744']
+function unit(x){return x-Math.floor(x)}
+export function bush(x,y,z,w,h,d,col=pick(green)){
+  const yaw=rand()*PI
+  // Smaller groups on the edge of a planting box must follow the long
+  // axis of the bed. Retain the original single random draw per bush.
+  const form=unit(Math.sin(x*86.87+z*34.82+y)*17983.39)
+  const align=w/d>1.44||d/w>1.44
+  leafPatch(x,y-.041*h,z,w*(.88+.11*form),h*(.97+.06*form),d*(1.01-.12*form),col,
+    align?(yaw-PI*.5)*.16:yaw,(form-.5)*.27,.095*Math.cos(5*form))
+}
+function leafTone(color,light,greenShift){
+  const tone=new T.Color(color).multiplyScalar(light)
+  tone.g*=greenShift
+  return tone
+}
 export function tree(x,z,h=7,kind='green',base=grade(x,z),detail=true){
-  const tint=kind==='pink'?pick(['#d29791','#d6b1a9','#e3b6a9']):kind==='gold'?pick(['#b69b3a','#cfb14c','#b68839']):kind==='pine'?pick(['#347858','#326650','#448650']):pick(green)
+  const tint=kind==='pink'?pick(['#b58a84','#c49b90','#d6b39a']):kind==='gold'?pick(['#ad963d','#bc9f3d','#ab8a36']):kind==='pine'?pick(['#3b7050','#406849','#467945']):pick(green)
   const r=h*(kind==='pine'?.16:.27+rand()*.095)
-  const y=base+h*.69
+  // Variation is tied to the planted position. Keep the nominal clearance
+  // radius and the original sequence (five draws per fork, one per leader).
+  const seed=unit(Math.sin(17.47*x+3.97*z)*18541.64)
+  const evergreen=kind==='pine',street=Math.abs(x)<20&&z< -91||z< -319||x>299||Math.abs(z-28)<.5
+  const upright=evergreen||kind==='gold'||!street&&seed<.23
+  const wide=kind==='pink'||!upright&&seed>.66
+  const radius=r*(upright?.78:wide?.97:.9)
+  const taper=.79+.21*seed,wind=Math.sin(x*1.4+z*.54)
   if(detail){
     if(base<1&&Math.hypot(x+128,z+12)<15)return
     for(const {walk:[u,v,lookX,,lookZ]} of base>1?[]:places){
@@ -283,18 +338,51 @@ export function tree(x,z,h=7,kind='green',base=grade(x,z),detail=true){
       if(depth>-2&&depth<Math.min(26,len)&&offset<r+2+depth*.12)return
     }
     trees.push({x,z,r})
-    const lean=Math.sin(x*2.72+z*.48)*.11
-    branch(x,base,z,lean,h*.687,0,h*.018,'#95816b')
+    const lean=wind*h*.025,twist=Math.sin(13*seed)*h*.019
+    const leader=h*(evergreen?.81:wide?.63:.71)
+    const barkColor=street?'#9c917b':seed<.54?'#89785e':'#8c826b'
+    branch(x,base-.043,z,lean,leader+.043,twist,h*.0179*taper,barkColor,false)
+    // Short flared base and two distinct daughter forks. The finer forks
+    // remain in the existing distance-culled stem batch.
+    branch(x,base-.045,z,lean*.056,.36,twist*.056,h*.021*taper,barkColor)
     for(let i=0;i<4;i++){
-      const a=i*PI/2+rand(), k=r*(.42+rand()*.23)
-      const dx=k*Math.cos(a),dz=k*Math.sin(a)
+      const a=i*PI/2+rand()+seed*TAU,k=radius*(.42+rand()*.23)
       const m=.47+rand()*.22
-      const start=.29+.056*Math.cos(a*2.7+z)
-      branch(x+lean*start/.687,base+h*start,z,dx,h*(.64-start),dz,h*.009,'#907b64')
-      bush(x+dx,y+rand()*h*.18-h*.13,z+dz,r*m,h*m*.36,r*m,tint)
+      const start=(street?.359:evergreen?.238:.296)+.045*Math.cos(2.7*a+z)
+      const rise=rand()
+      const level=evergreen?.395+i*.104+rise*.018:(wide?.624:.56)+rise*.18
+      const yaw=rand()*PI
+      const span=k*(evergreen?1.31-.19*i:wide?1:.94)
+      const dx=span*Math.cos(a),dz=span*Math.sin(a)
+      const tx=x+lean*h*start/leader,tz=z+twist*h*start/leader
+      const tilt=wind*.15+.21*Math.sin(a),y=base+level*h
+      const height=h*m*(evergreen?.29:wide?.27:.32)
+      const tone=leafTone(tint,.76+.096*i+.055*Math.cos(a),.97+.055*seed)
+      const endX=x+dx,endZ=z+dz
+      if(!evergreen&&i%2===0){
+        const u=x+dx*.79-dz*.61,v=z+dz*.79+dx*.61
+        const bx=tx+(endX-tx)*.54-.16*dz,bz=tz+(endZ-tz)*.54+.16*dx,by=base+h*(.52*start+.48*level)
+        branch(tx,base+h*start,tz,bx-tx,by-(base+h*start),bz-tz,h*.009*taper,barkColor)
+        branch(bx,by,bz,endX-bx,y-by,endZ-bz,h*.0052*taper,barkColor)
+        branch(bx,by,bz,u-bx,y-by-.087*h,v-bz,h*.0044,barkColor)
+        leafPatch(u,y-.08*h,v,radius*m*.64,height*.64,radius*m*.6,tone,yaw+a,tilt,.28*wind)
+      }else{
+        branch(tx,base+h*start,tz,endX-tx,h*(level-start),endZ-tz,h*.0076*taper,barkColor)
+      }
+      leafPatch(endX,y,endZ,radius*m*(evergreen?1.12:.97),height,radius*m*.77,tone,yaw,tilt,.34*Math.sin(a))
     }
   }
-  bush(x,detail?y+h*.075:base+.52*h,z,r*(detail?.76:1.25),h*(detail?.29:.54),r*(detail?.74:1.23),tint)
+  const yaw=rand()*PI
+  if(!detail&&evergreen){
+    // Keep a short, visible trunk under the stadium rim's evergreens.
+    branch(x,base-.024,z,0,h*.667,0,h*.022,'#79634e',false)
+    for(let i=0;i<3;i++)leafPatch(x,base+h*(.285+.234*i),z,r*(1.17-.265*i),h*.243,
+      r*(1.11-.25*i),leafTone(tint,.82+i*.105,1),yaw+2.4*i)
+  }else{
+    leafPatch(x+wind*.047*r,base+h*(detail?(wide?.778:.781):.52),z,
+      radius*(detail?(upright?.63:.685):1.18),h*(detail?(wide?.197:upright?.267:.232):.51),
+      radius*(detail?.65:1.14),leafTone(tint,1.10,1.035),yaw,.11*wind,.093*Math.sin(x+z))
+  }
 }
 export function lamp(x,z,base=grade(x,z),fancy=false){
   const c='#364849',h=fancy?4.9:5.6

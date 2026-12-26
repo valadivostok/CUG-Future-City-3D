@@ -29,6 +29,9 @@ export function stadiumSurface(x,z){
   if(z>=S-bowl.southDepth&&endAisles.some(c=>Math.abs(x-c)<1.25)){
     return stair(S-z,bowl.southDepth,18,.20)
   }
-  if(z>S-.78&&(x<256.6||x>269.4))return 0
+  // Match the six solid courses flanking the two south stairways.
+  if(z>=S-bowl.southDepth&&(x<256.6||x>269.4))
+    return stair(S-z,bowl.southDepth,6,-F/6)
+  if(z<N+3.08)return stair(z-N,3.08,4,.45)
   return F
 }

@@ -123,3 +123,7 @@ body:has(#fpv.fpv-flying:not(.fpv-hidden)) #view:active{cursor:grabbing}
   #fpv [data-id=stick],#fpv [data-id=lift]{bottom:calc(54px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){#fpv,#fpv *{transition:none!important}}
+#fpv [data-id=quality]{pointer-events:auto;background:#1a2338b8;border:1px solid #ffffff45;border-radius:12px;color:white;font:500 13px system-ui;padding:7px;max-width:88px;cursor:pointer}
+#fpv [data-id=quality] option{background:#1e293d;color:white}
+@media(max-width:420px){#fpv [data-id=quality]{font-size:12px;padding:5px 1px;max-width:65px}}
+@media(max-width:355px){#fpv .fpv-row{gap:1px}}

@@ -21,7 +21,7 @@ function honed(granite){
     image.data.set([f*255,f*254,f*251,255],i)
   }
   c.putImageData(image,0,0)
-  const mat=new T.MeshLambertMaterial({map:texture(c)})
+  const mat=new T.MeshStandardMaterial({map:texture(c),roughness:granite?.73:.82})
   mat.userData.sheetWidth=granite?3.42:5.25
   mat.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
@@ -37,11 +37,14 @@ function honed(granite){
 const ashlar=honed(false),granite=honed(true)
 export const limestone=(...a)=>materialBox(ashlar,...a)
 export const paving=(...a)=>materialBox(granite,...a)
+// World-aligned UVs for the flared edge of the conference forecourt.
+export const pavingStone=new T.MeshStandardMaterial({map:granite.map,roughness:granite.roughness,color:'#dbd7ce'})
 
 // A low-iron curtain has a specular sky term in the daytime. Dusk leaves a
 // shallow lit band at the top of the glazing, preserving dark mullions and returns.
 const dusk={value:0}
-const readingGlass=new T.MeshLambertMaterial()
+const readingGlass=new T.MeshStandardMaterial({roughness:.19,metalness:.06,envMapIntensity:1.38})
+const lobbyGlass=readingGlass.clone()
 readingGlass.onBeforeCompile=shader=>{
   shader.uniforms.dusk=dusk
   shader.vertexShader='varying vec2 paneUV; varying float room;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -62,6 +65,15 @@ readingGlass.onBeforeCompile=shader=>{
     outgoingLight=mix(outgoingLight,outgoingLight*.32+evening,dusk);
     #include <opaque_fragment>`)
 }
+// Below the rising roof the hall receives indirect light. Preserve the
+// contrast between the dark vestibule, the hall and the reading rooms.
+lobbyGlass.onBeforeCompile=shader=>{
+  readingGlass.onBeforeCompile(shader)
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+    outgoingLight *= mix(vec3(1.),vec3(.48,.49,.41),dusk);
+    #include <opaque_fragment>`)
+}
+export const lobbyPane=(...a)=>materialBox(lobbyGlass,...a)
 export const windowBox=(...a)=>materialBox(readingGlass,...a)
 export function readingLights(on){dusk.value=Number(on)}
 
@@ -85,7 +97,7 @@ function turf(){
   }
   c.putImageData(image,0,0)
   const map=texture(c);map.repeat.set(4,2)
-  return new T.MeshLambertMaterial({map})
+  return new T.MeshStandardMaterial({map,roughness:.97})
 }
 const lawn=turf()
 export function turfBox(x,y,z,w,h,d,angle){materialBox(lawn,x,y,z,w,h,d,'#ffffff',0,0,angle)}

@@ -1,8 +1,13 @@
 import {entryReflection} from './entry-reflection.js'
+import {preference,remember,pixelRatio,lighting,tourPass} from './quality.js'
 import * as T from 'three'
 import {createElement,Orbit,Footprints,MapPin,MapPinned,Map,Sun,Sunset,CircleHelp,Maximize,Minimize,Home,Plus,Minus,Expand,ChevronLeft,ChevronRight,X,BookOpen,Waves,Landmark,Flag,School,Building2,Dumbbell,Utensils,Castle} from 'lucide'
-import {scene,flush,sceneLOD,clamp,PI,trees,buildings,sightBlocks} from './world.js'
-import {landscape,sports,finishGround,roads} from './ground.js'
+import {scene,flush,sceneLOD,clamp,PI,trees,buildings,sightBlocks,solids} from './world.js'
+import {landscape,sports,finishGround,roads,inspectPaving} from './ground.js'
+import {northX,roadRadius} from './road-plan.js'
+import {teachingCourt,teachingX} from './teaching-plan.js'
+import {hallX,hallZ} from './library-east-plan.js'
+import {garageZ,annexEast} from './zhi-plan.js'
 import {readingLights} from './library-finish.js'
 import {library} from './library.js'
 import {makeBuildings} from './buildings.js'
@@ -12,6 +17,7 @@ import {makeWater} from './lake.js'
 import {controls,canStand,surface} from './motion.js'
 import {makeMap} from './map.js'
 import {places} from './places.js'
+import {span} from './east-footbridge.js'
 
 const icons={air:Orbit,walk:Footprints,tags:MapPinned,sun:Sun,warm:Sunset,help:CircleHelp,screen:Maximize,exit:Minimize,home:Home,plus:Plus,minus:Minus,expand:Expand,prev:ChevronLeft,next:ChevronRight,close:X,book:BookOpen,waves:Waves,pin:MapPin,bridge:Landmark,gate:Castle,school:School,dorm:Building2,map:Map,gym:Dumbbell,hall:Landmark,food:Utensils,flag:Flag}
 const $=id=>document.getElementById(id)
@@ -31,27 +37,34 @@ function hint(message,onHide){
   clearTimeout(alertId);alertId=setTimeout(()=>{$('hint').classList.remove('show');onHide?.()},3300)
 }
 async function start(){
-  const small=innerWidth<800,renderer=new T.WebGLRenderer({canvas:view,antialias:true,powerPreference:'high-performance',alpha:false})
+  const small=innerWidth<800,renderer=new T.WebGLRenderer({canvas:view,antialias:false,powerPreference:'high-performance',alpha:false})
   const camera=new T.PerspectiveCamera(47,innerWidth/innerHeight,.1,2400)
   const fill=new T.HemisphereLight(0xe4f3ff,0xecdac5,1.73)
   const sun=new T.DirectionalLight(0xfff6e8,2.23)
   sun.position.set(-204,395,144);sun.target.position.set(0,0,-86)
   sun.castShadow=true
-  const shadow=sun.shadow
-  shadow.mapSize.setScalar(Math.min(small?2048:4096,renderer.capabilities.maxTextureSize))
-  Object.assign(shadow.camera,{left:-430,right:430,top:336,bottom:-336,near:5,far:950})
-  shadow.camera.updateProjectionMatrix()
-  shadow.bias=-.00013;shadow.normalBias=.16
-  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
-  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true
   scene.fog=new T.FogExp2('#d3e8f3',.00225)
   scene.add(fill,sun,sun.target)
   landscape();sports();await makeBuildings();library();makeGate();finishGround();flush()
   const setEvening=makeSky(),water=makeWater(small),entrance=entryReflection(small)
   let warm=0,dirty=true,labels=true,walking=false,active=0,last=0,rendered=0
+  const rig=lighting(renderer,scene,fill,sun,setEvening.sky,water,entrance)
+  const pass=tourPass(renderer,scene)
+  let profile=rig.update(preference(),warm)
+  const selector=$('quality')
+  selector.value=profile.name
+  selector.onchange=()=>{
+    profile=rig.update(selector.value,warm)
+    remember(profile.name);resize()
+  }
+  addEventListener('pagehide',e=>{
+    if(!e.persisted){pass.dispose();rig.dispose();renderer.dispose()}
+  })
   const changed=()=>{dirty=true}
   const motion=controls(view,camera,changed,select)
-  const map=makeMap(motion.go,motion.moveTo,()=>places[active]?.name)
+  const laneView=(instant=false)=>motion.visitWalk(95,149.48,[52,2.53,149.54],instant)
+  const bridgeView=(instant=false)=>motion.visitWalk(span.x,-83.6,[span.x,2.04,-58],instant)
+  const map=makeMap(motion.go,motion.moveTo,()=>places[active]?.name,laneView,bridgeView)
   const cards=[],pins=[]
   const scrollMode=matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'
   for(const item of places){
@@ -88,6 +101,22 @@ async function start(){
     changed()
   }
   select(0,false)
+  function openLink(instant){
+    if(location.hash==='#library-east')motion.visitWalk(69,hallZ,[hallX,4.74,hallZ],instant)
+    if(location.hash==='#teaching-north'||location.hash==='#teaching-south'){
+      const {street,gate}=teachingCourt(location.hash==='#teaching-north'?-1:1)
+      motion.visitWalk(street,gate,[52,2.43,gate],instant)
+    }
+    if(location.hash==='#teaching-road')motion.visitWalk(teachingX,-176.8,[teachingX,2.4,-241],instant)
+    if(location.hash==='#north-link')motion.visitWalk(northX,-245,[northX,2.43,-285],instant)
+    if(location.hash==='#chongzhi-parking')motion.visitWalk(104.6,garageZ,[annexEast,2.43,garageZ],instant)
+    if(location.hash==='#rear-lane')laneView(instant)
+    if(location.hash==='#east-bridge')bridgeView(instant)
+    if(location.hash==='#hall-road')motion.visitWalk(108.5,-62.8,[99.6,1.66,-25.3],instant)
+    if(location.hash==='#library-avenue')motion.visitWalk(97.5,19,[98.6,2.5,-31],instant)
+  }
+  openLink(true)
+  addEventListener('hashchange',()=>openLink(false))
   rail.onscroll=()=>{$('prev').disabled=rail.scrollLeft<2;$('next').disabled=rail.scrollLeft+rail.clientWidth>rail.scrollWidth-3}
   rail.onwheel=e=>{
     if(Math.abs(e.deltaX)<Math.abs(e.deltaY)){
@@ -114,10 +143,7 @@ async function start(){
   $('light').onclick=()=>{
     warm=1-warm;setEvening(warm);readingLights(warm)
     $('light').replaceChildren(icon(warm?'warm':'sun'));title($('light'),warm?'切换到白天':'切换到黄昏')
-    fill.color.set(warm?0xc3c3ec:0xe4f3ff)
-    fill.groundColor.set(warm?0xe5b29a:0xecdac5);fill.intensity=warm?1.17:1.73
-    sun.color.set(warm?0xffb062:0xfff6e8)
-    sun.position.set(...(warm?[-435,156,-152]:[-204,395,144]));sun.intensity=warm?1.44:2.23
+    profile=rig.update(profile.name,warm)
     scene.fog.color.set(warm?'#d6b3a1':'#d3e8f3')
     renderer.shadowMap.needsUpdate=true;changed()
   }
@@ -156,7 +182,7 @@ async function start(){
   })
   function resize(){
     camera.aspect=innerWidth/innerHeight
-    renderer.setPixelRatio(Math.min(devicePixelRatio,small?1.5:1.75,Math.sqrt(3100000/(innerWidth*innerHeight))))
+    renderer.setPixelRatio(pixelRatio(profile,innerWidth,innerHeight))
     renderer.setSize(innerWidth,innerHeight,false)
     rail.onscroll();changed()
   }
@@ -213,17 +239,18 @@ async function start(){
     if(dirty){
       markers(p);map(p.x,p.z,p.yaw)
       $('needle').setAttribute('transform','rotate('+(-p.yaw*180/PI)+')')
-      scene.fog.density=.00225/clamp(Math.max(p.y/138,1),1,9)
+      scene.fog.density=.00185/clamp(Math.max(p.y/130,1),1,9)
     }
-    if(dirty){sceneLOD(camera.position);entrance(camera)}
+    if(dirty){sceneLOD(camera.position,profile.lod);entrance(camera)}
     water(now/1000,dirty,warm)
-    renderer.render(scene,camera)
+    pass.draw(camera,profile)
     if(!rendered)$('loading').hidden=true
     rendered=now;dirty=false
   }
   // Small diagnostics for the local regression suite, only enabled with ?check.
   if(new URLSearchParams(location.search).has('check')){
-    window.campusLayout=()=>({roads,buildings,trees})
+    window.campusLayout=()=>({roads,roadRadii:roads.map(roadRadius),buildings,trees,solids,perimeter:scene.userData.perimeter})
+    window.inspectPaving=inspectPaving
     window.groundSamples=points=>{
       let floor=0
       return points.map(([x,z])=>({x,z,passable:canStand(x,z),height:floor=surface(x,z,floor)}))
@@ -232,18 +259,19 @@ async function start(){
     window.inspectCampus=(eye,look)=>{
       const probe=camera.clone(),fog=scene.fog.density
       probe.position.fromArray(eye);probe.lookAt(...look)
-      scene.fog.density=.00225/Math.max(1,eye[1]/138)
-      sceneLOD(probe.position);entrance(probe)
-      renderer.render(scene,probe)
-      const {triangles,calls}=renderer.info.render
-      sceneLOD(camera.position);entrance(camera)
+      scene.fog.density=.00185/Math.max(1,eye[1]/130)
+      sceneLOD(probe.position,profile.lod);entrance(probe)
+      pass.draw(probe,profile)
+      const {triangles,calls}=pass.stats
+      sceneLOD(camera.position,profile.lod);entrance(camera)
       scene.fog.density=fog;changed()
       return {jpeg:view.toDataURL('image/jpeg',.94),triangles,calls}
     }
     window.campusCheck=()=>({
       position:camera.position.toArray(),rotation:camera.rotation.toArray(),walking,active,warm,labels,
-      triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,
-      buildings:buildings.length,trees:trees.length,
+      ...pass.stats,profile,width:view.width,height:view.height,environment:scene.environment?.name,
+      memory:{...renderer.info.memory},
+      buildings:buildings.length,trees:trees.length,planting:scene.userData.planting,
       invalid:places.filter(p=>!canStand(p.walk[0],p.walk[1])).map(p=>p.name),
       passable:canStand(camera.position.x,camera.position.z)
     })

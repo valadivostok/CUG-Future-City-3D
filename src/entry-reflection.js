@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Reflector} from 'three/addons/objects/Reflector.js'
 import {scene} from './world.js'
+import {hallX,hallZ,hallWidth} from './library-east-plan.js'
 
 // A single reflection target follows the nearest visible entrance. The glass
 // is set behind the physical mullions and door handles, above the base glazing.
@@ -15,7 +16,7 @@ const faces=[
   [131,2.43,10.125,0,8.18,3.8,42,.63],
   [155.25,9.44,-31.82,Math.PI,18.31,4.24,39,.32],
   [0,2.05,16.859,0,20.41,3.95,33,.41],
-  [37.195,4.46,0,Math.PI/2,16.28,8.58,41,.46],
+  [hallX+.095,4.52,hallZ,Math.PI/2,hallWidth-.12,8.72,41,.41],
   [38.425,8.275,-279.5,-Math.PI/2,10.98,15.91,56,.62],
   [-.29,2.32,97.026,Math.PI,5.58,2.88,24,.36],
   [-26.448,5.75,-194.3,Math.PI/2,14.14,8.19,52,.74],
@@ -52,13 +53,14 @@ export function entryReflection(compact){
   // Ignore the lake's reflected camera. Only the current main view may
   // refresh this target. Idle camera frames reuse the completed projection.
   frame.onBeforeRender=function(...args){
-    if(args[0].getRenderTarget()||!pending)return
+    const rt=args[0].getRenderTarget()
+    if(rt&&!rt.userData?.campus||!pending)return
     pending=false
     render.apply(this,args)
   }
   scene.add(frame)
   const v=new T.Vector3(),forward=new T.Vector3()
-  return camera=>{
+  const update=camera=>{
     camera.getWorldDirection(forward)
     let best=Infinity,face=null
     for(const item of faces){
@@ -73,4 +75,7 @@ export function entryReflection(compact){
     frame.material.uniforms.strength.value=face.alpha*(1-T.MathUtils.smoothstep(best,face.range*.58,face.range))
     pending=true
   }
+  update.resolution=w=>{frame.getRenderTarget().setSize(w,Math.round(w*2/3));pending=true}
+  update.dispose=()=>frame.dispose()
+  return update
 }

@@ -1,9 +1,27 @@
+import {junctionPaint,streetEdges} from './streets.js'
+import {ringMarkings} from './ring-markings.js'
+import {westRoad} from './west-road.js'
+import {hallStreets,managedGrove} from './hall-streets.js'
+import {groveSeeds,bankSeed} from './grove-seeds.js'
 import {sw,livingPaths,angle as southAngle} from './southwest.js'
 import {bikeBed,bikeXs,bikeZs,residentialLane,diningGarden} from './living.js'
-import {athletics} from './athletics.js'
+import {athletics,goals} from './athletics.js'
+import {eastVerge} from './east-verge.js'
+import {courtLinks} from './court-links.js'
+import {residenceVerge} from './residence-verge.js'
+import {drives,roads,outer,northLane,northHalf,northX,undashed} from './road-plan.js'
+import {northFrontage} from './north-link.js'
+import {teachingX,teachingHalf,teachingDrive} from './teaching-plan.js'
+import {rampXs,rampZs,rampFloor} from './zhi-plan.js'
+import {campusFence} from './perimeter.js'
+import {inlet,spit,campusBank as bank} from './east-footbridge.js'
+import {approachPaving} from './east-span.js'
 import {grandstand} from './grandstand.js'
-import {stadiumXs,stadiumZs,inBowl,promenades} from './bowl-plan.js'
-import {sportsAccess} from './sports-access.js'
+import {stadiumXs,stadiumZs,inBowl} from './bowl-plan.js'
+import {sportsAccess,meshPanels,courtLamp} from './sports-access.js'
+import {mingde} from './mingde.js'
+import {groundSurface} from './surfaces.js'
+import {plantLayers} from './planting.js'
 import {shoreReserve} from './shore.js'
 import {grade,gardenPoint} from './terrain.js'
 import * as T from 'three'
@@ -11,21 +29,10 @@ import {scene,seedPlanting,bar,block,PI,TAU,rand,pick,canvas,texture,inside,buil
 
 // Local metre grid, with the library at (0,0). North is -Z.
 export const boundary=[[-309,-331],[310,-331],[316,157],[35,157],[-55,148],[-126,128],[-202,92],[-295,37]]
-export const waterline=[[0,-76],[21,-77],[45,-68],[62,-72],[80,-73],[86,-85],[87,-105],[94,-117],[92,-132],[98,-146],[111,-155],[125,-161],[132,-174],[145,-182],[164,-180],[178,-173],[185,-161],[184,-145],[178,-139],[173,-141],[160,-149],[156,-147],[152,-129],[144,-125],[132,-134],[123,-146],[114,-148],[103,-143],[98,-132],[99,-114],[92,-98],[91,-80],[86,-68],[73,-63],[62,-52],[50,-50],[40,-48.7],[30,-48.5],[0,-48.6],[-26,-48.6],[-38,-48.7],[-53,-47],[-61,-37],[-64,-20],[-73,-7],[-86,4],[-107,6],[-118,-6],[-129,-19],[-126,-37],[-113,-48],[-103,-68],[-96,-82],[-84,-83],[-70,-78],[-54,-81],[-40,-78],[-27,-81],[-12,-77]]
+export const waterline=[[0,-76],[21,-77],...inlet,[94,-117],[92,-132],[98,-146],[111,-155],[125,-161],[132,-174],[145,-182],[164,-180],[178,-173],[185,-161],[184,-145],[178,-139],[173,-141],[160,-149],[156,-147],[152,-129],[144,-125],[132,-134],[123,-146],[114,-148],[103,-143],[98,-132],[99,-114],[95,-99],...spit,[50,-50],[40,-48.7],[30,-48.5],[0,-48.6],[-26,-48.6],[-38,-48.7],[-53,-47],[-61,-37],[-64,-20],[-73,-7],[-86,4],[-107,6],[-118,-6],[-129,-19],[-126,-37],[-113,-48],[-103,-68],[-96,-82],[-84,-83],[-70,-78],[-54,-81],[-40,-78],[-27,-81],[-12,-77]]
 export const lake=new T.CatmullRomCurve3(waterline.map(([x,z])=>new T.Vector3(x,0,z)),true).getSpacedPoints(410).map(p=>[p.x,p.z])
 export const onWater=(x,z)=>x>-140&&x<190&&z>-195&&z<10&&inside(x,z,lake)
-export const roads=[
-  [[-101,-243],[128,-243],[156,-231],[187,-198],[197,-178],[197,-79],[197,-20],[191,-9],[147,31],[134,36],[-114,36],[-140,28],[-248,-28],[-256,-40],[-246,-87],[-229,-122],[-158,-244],[-128,-243],[-101,-243]],
-  [[-158,-244],[-205,-258],[-318,-258]],
-  [[-264,-261],[-264,-322],[204,-322]],
-  [[-264,-322],[-264,-340]],
-  [[-93,-245],[-93,-321]],[[82,-242],[82,-322]],[[102,-243],[102,-322]],
-  [[-173,11],[-157,-21],[-133,-59],[-109,-97],[-103,-140],[-92,-158],[-92,-243]],
-  [[-143,-44],[-235,-97]], [sw(0,-1),sw(0,80),sw(0,105)],
-  [[197,-78],[310,-78]],[[197,-19],[310,-19]],[[262,-77],[262,82]],
-  [[86.5,81],[311,81]],[[-320,-340],[324,-340],[337,174],[30,174],[-60,164],[-151,139],[-224,103],[-316,50],[-320,-340]],
-  [[0,-345],[0,-241]],...promenades
-]
+export {roads}
 const gx=canvas(4096,3072)
 const X=-390,Z=-398,W=800,H=600,scale=4096/W
 gx.setTransform(scale,0,0,scale,-X*scale,-Z*scale)
@@ -34,12 +41,23 @@ export function fill(x,z,w,d,col,a=0){
   gx.fillStyle=col;gx.fillRect(-w/2,-d/2,w,d)
   gx.restore()
 }
-function path(points,color,width=0,closed=false){
+// Read the painted layer on demand in the offline scene inspector. A
+// grass gap is walkable, so collision checks alone cannot detect it.
+export function inspectPaving(points){
+  const data=gx.getImageData(0,0,gx.canvas.width,gx.canvas.height).data
+  return points.map(([x,z])=>{
+    const k=(Math.floor((x-X)*scale)+gx.canvas.width*Math.floor((z-Z)*scale))*4
+    return [data[k],data[k+1],data[k+2]]
+  })
+}
+function path(points,color,width=0,closed=false,cap=gx.lineCap){
   gx.beginPath()
   for(const [x,z] of points)gx.lineTo(x,z)
   if(closed)gx.closePath()
   if(width){
-    gx.lineWidth=width;gx.strokeStyle=color;gx.stroke()
+    const previous=gx.lineCap
+    gx.lineCap=cap;gx.lineWidth=width;gx.strokeStyle=color;gx.stroke()
+    gx.lineCap=previous
   }else{gx.fillStyle=color;gx.fill()}
 }
 function circle(x,z,r,color,width=0){
@@ -58,7 +76,10 @@ function plaza(x,z,w,d){
   for(let u=-w/2;u<=w/2;u+=4)fill(x+u,z,.15,d,'#b6b2aa')
   for(let v=-d/2;v<=d/2;v+=4)fill(x,z+v,w,.15,'#b6b2aa')
 }
+const crossings=[]
 function crossing(x,z,a=0){
+  crossings.push([x,z])
+  fill(x,z,4.8,9.72,asphalt,a)
   for(let i=-5;i<=5;i++){
     const [u,v]=pt(x,z,a,0,i*.9)
     fill(u,v,4,.46,'#f6f4e8',a)
@@ -147,9 +168,10 @@ export function landscape(){
   // Main axis and paved courtyards
   plaza(0,-163,42,153);plaza(0,-286,65,86)
   plaza(0,-159,178,22);plaza(-5,26,123,18)
-  plaza(0,79,65,64);plaza(139,-48,95,48)
+  plaza(0,79,65,64)
   for(let x of [-55,54])for(let z of [-124,-201])plaza(x,z,66,63)
-  for(let x of [-59,60,139,-139])plaza(x,-284,58,65)
+  for(let x of [-59,139,-139])plaza(x,-284,58,65)
+  plaza(53.5,-284,45,65)
   for(const s of [-1,1]){
     for(const z of [-198,-124]){
       if(s===-1)plaza(-17,z,13,53)
@@ -187,7 +209,6 @@ export function landscape(){
     for(let z of [-190,-129]){
       fill(0,z,11,27,grass)
       fill(0,z,10,25,'#9bbf4a')
-      for(let i of [-1,1])box(5.5*i,.17,z,.28,.34,27,kerb)
     }
     for(const z of [56,75]){
       fill(s*18,z,17,13,grass);tree(s*18,z,7)
@@ -195,49 +216,50 @@ export function landscape(){
     }
   }
   path([[-310,-174],[-214,-174],[-210,-157]],pave,6)
-  for(let x of [-108,-93,-31,31,94,152,258])path([[x,39],[x,146]],pave,4)
-  for(let z of [73,113,149])path([[-105,z],[150,z]],pave,4)
+  for(const [x,end] of [[-108,123],[-93,113],[-31,91],[31,91],[94,81],[152,81],[258,81]])
+    path([[x,39],[x,end]],pave,4)
+  for(let z of [73,113])path([[-105,z],[148.4,z]],pave,4)
   // Footpaths serving the angled dormitory wings and second dining entrance.
   path([[-154,30],[-157,51],[-112,65],[-93,65]],pave,3.1)
-  path([[-171,65],[-116,85],[-93,85]],pave,3.2)
+  path([[-179.4,65],[-171,65],[-116,85],[-93,85]],pave,3.2)
   path([[-179,39],[-172,49],[-184,75],[-166,83]],pave,3.6)
   livingPaths(path,fill)
   path([[-64,13],[-92,14],[-119,9],[-133,-10]],pave,7)
-  path([[-266,-31],[-244,-55],[-197,-35],[-181,-53],[-199,-69],[-202,-96]],pave,4)
   path([[-143,-44],[-190,-70],[-235,-97]],pave,14)
   path([[-195,-150],[-143,-150],[-107,-150]],pave,4.5)
   path([[-138,-58],[-178,-79],[-211,-97],[-222,-102]],pave,4.2)
   path([[-176,-86],[-182,-75]],pave,10)
-  path([[62,20],[87,19],[97,7],[91,-16],[80,-26],[83,-48],[99,-61],[116,-65]],pave,4)
-  path([[100,-71],[112,-91],[116,-122],[129,-134],[155,-126],[174,-91],[189,-89]],pave,4)
-  path([[144,-70],[145,-110],[152,-116],[167,-119]],pave,3)
-  path([[87.79,-161.21],[89,-179],[87,-232],[165,-223],[164,-184]],pave,3)
-  path([[117.21,-131.79],[116,-122]],pave,4)
+  path([[teachingX,-232],[165,-223],[164,-184]],pave,3)
   pondGarden()
-  // Curving path through the west grove, t33_1. Retire the placeholder rings.
-  path([[-203,-56],[-206,-51],[-213,-47],[-228,-48],[-238,-44],[-246,-36]],'#cec9ba',2.9)
-  path([[-234,-62],[-219,-51],[-210,-38],[-205,-29]],'#c9c2ae',2.58)
-  fill(-226,-48,9,9,'#d9d4cc')
-  fill(-226,-48,4,4,'#9e9b8f')
   // Curved promenades follow the lake outline.
   path(lake,kerb,10,true);path(lake,'#d7c7af',8.8,true);path(lake,'#89a74e',4.4,true)
   path(lake,'#d8d0b8',1.2,true)
   path(lake.filter(([x,z])=>x>122&&z< -123),grass,10.2)
-  // The bridge asphalt continues beyond both abutments in 71590151/f,b.
-  const approach=[[87.79,-161.21],[85.6,-164.6],[85.35,-167.7],[85.13,-171.8],[86.06,-177.3]]
-  const garden=[[117.21,-131.79],[121,-128],[123,-124],[123,-119],[118,-111],[112,-92]]
-  for(const p of [approach,garden]){
-    path(p,'#bcbfb3',8.35);path(p,'#eeeae0',7.96);path(p,'#737777',7.56)
-  }
-  path([[130,-123],[140,-117],[150,-115],[161,-117],[166,-123]],'#d7cfb9',3.5)
+  // The east street reaches the north ring. Lay the footways first to
+  // avoid a pale seam across the T and the fork by 观水桥.
+  path(teachingDrive,pave,9.6)
+  path(bank,pave,9.6)
+  // 71507207/d. The trees by the classroom street grow down to a
+  // revetment. The parallel path belongs on the opposite bank only.
+  const lawn=lake.slice(0,lake.findIndex(([x,z])=>z< -88)).filter(([x])=>x>16)
+  path(lawn,'#90ac56',9.92)
+  path(lawn,'#baba9c',1.23)
   path(lake,'#598e86')
-  for(const wide of [16,11,9.9])for(let i=0;i<roads.length-promenades.length;i++){
-    const w=i===roads.length-promenades.length-2?wide+9:wide
-    path(roads[i],wide===16?pave:wide===11?kerb:asphalt,w)
+  approachPaving(path)
+  for(const wide of [16,11,9.9])for(const road of drives){
+    if(road===northLane&&wide===16)continue
+    const w=road===outer?wide+9:road===northLane?2*northHalf+(wide===11?.40:0):wide
+    path(road,wide===16?pave:wide===11?kerb:asphalt,w)
   }
+  junctionPaint(path,fill)
   gx.setLineDash([3,4])
-  for(let p of roads.slice(0,-promenades.length))path(p,'#ede3bc',.22)
+  for(const road of drives)if(!undashed.has(road))path(road,'#ede3bc',.22)
   gx.setLineDash([])
+  // Interrupt the centre dash at cross streets, including the gym drive.
+  for(const [x,z] of [[197,-78],[197,-19],[262,-78],[262,-19],[262,81],[northX,-322],
+    [-93,-322],[-264,-258],[-264,-322],[-92,-243]]){
+    fill(x,z,9.74,9.74,asphalt)
+  }
   for(let i=-5;i<=5;i++)fill(...sw(i*.82,69),.43,3.8,kerb,southAngle)
   for(const s of [-1,1])for(let j=0;j<4;j++)sphereBollard(...sw(s*(4.8+j*.88),73))
   // Paired crossings on the approach to the main gate, 71464667/l,r.
@@ -247,23 +269,37 @@ export function landscape(){
     fill(side*17.16,-340, .29,17.1,'#e3e2d0')
   }
   // Narrow access along the north bank and the zebra crossing at the bridge.
-  const bank=[[-121,-79],[-106,-86],[-83,-90],[-13,-88],[55,-86],[78,-88],[84,-91],[84,-112]]
-  path(bank,pave,9.6);path(bank,'#6f767a',6.8)
+  const bankAsphalt='#686e73'
+  path(bank,bankAsphalt,6.8)
+  path(teachingDrive,bankAsphalt,2*teachingHalf,false,'butt')
+  path([[85.6,-164.6],[87.79,-161.21]],bankAsphalt,7.56)
   for(let x=-5;x<=5;x++)fill(x,-88,.5,5.6,kerb)
   for(let x of [-60,0,59])crossing(x,36)
   for(let z of [-86,-28])crossing(197,z,PI/2)
-  crossing(186.2,-198.85,Math.atan2(-28,29))
-  crossing(0,-260,PI/2);crossing(0,-229,PI/2)
+  crossing(186.2,-198.85,Math.atan2(33,31))
   circle(0,-243,18,pave);circle(0,-243,16.5,asphalt)
+  fill(0,-243,38,9.9,asphalt)
+  crossing(0,-260,PI/2);crossing(0,-229,PI/2)
   path([[-7,-243],[7,-243]],kerb,11);path([[-7,-243],[7,-243]],hedge,10)
   for(let i=-4;i<=4;i++)bush(i*2,.48,-243,1.7,.75,2.6)
   for(let i=-8;i<9;i++)sphereBollard(i*1.75,-225)
-  for(const z of [-332,-349])for(let x=-290;x<=308;x+=10)if(Math.abs(x)>27&&Math.abs(x+264)>10)tree(x,z,6+rand()*3)
-  for(let x=-293;x<309;x+=11){
-    if(Math.abs(x)>22&&x<112&&Math.abs(x+215)>6&&Math.abs(x+66)>8&&Math.abs(x+92)>7&&Math.abs(x+264)>7)tree(x,-251,6+rand()*2)
-    if(Math.abs(x)>64&&x<123&&x>-139)tree(x,28,7+rand()*2)
+  // The perimeter boulevard is wider than the internal drives. Keep both
+  // rows behind its kerbs, not on the traffic lanes.
+  for(const z of [-329.2,-351.4])for(let x=-290;x<=308;x+=10)if(Math.abs(x)>27&&Math.abs(x+264)>10){
+    const tz=z===-329.2?(x< -270?-327.75:x===-250?-329.66:x>=210?-328.92:z):z
+    fill(x,tz,1.44,1.54,'#807453')
+    tree(x,tz,6+rand()*3)
   }
-  for(let z=-320;z<151;z+=10)tree(311,z,6+rand()*3)
+  for(let x=-293;x<309;x+=11){
+    if(Math.abs(x)>22&&x<112&&Math.abs(x+215)>6&&Math.abs(x+66)>8&&Math.abs(x+92)>7&&Math.abs(x+264)>7){
+      // Keep the garage threshold, crossing and corner paving clear.
+      const tx=x===81?76.36:x===103?113.3:x
+      const tz=x< -158&&x>=-194?-251+(x+158)*14/47:x===92||x===103?-256.4:x===81?-255:-251
+      tree(tx,tz,6+rand()*2)
+    }
+    if(Math.abs(x)>64&&x<123&&x>-139)tree(x===70?73.32:x,x===-128?24.2:28,7+rand()*2)
+  }
+  for(let z=-320;z<151;z+=10)tree(311,z===-80?-85:z===-20?-26:z===80?74:z,6+rand()*3)
   // Service forecourt (71590164).
   plaza(-60,-253.4,46,9.55)
   for(const x of [-78,-53,-45]){
@@ -272,6 +308,12 @@ export function landscape(){
     if(x!==-78)tree(x,-255.8,5.2)
   }
   crossing(-67.8,-243)
+  // White stop bars at the crossings and two near-edge gutter lines on the
+  // southern ring (71590157/f,r). End each bar short of the crossing.
+  for(const u of [-60,0,59]){
+    for(const s of [-1,1])fill(u+s*3.47,36-s*2.52,.28,4.29,'#efecdf')
+  }
+  for(const s of [-1,1])fill(-67.8+s*3.47,-243-s*2.52,.28,4.31,'#efecdf')
   for(const x of [-72.5,-71,-61,-59.5])sphereBollard(x,-249)
   // 71590148: red cycle path, buffer strip and two rows of planting.
   fill(205.12,-48.38,2.71,43.75,kerb)
@@ -296,9 +338,9 @@ export function landscape(){
   }
   northStreets()
   fireLane()
-  for(let x=-127;x<136;x+=24)lamp(x,30)
-  for(let z=-180;z<-28;z+=26)lamp(z===-180?201.9:z>-71?203:204,z===-128?-141:z===-50?-60:z)
-  for(let x=-259;x<160;x+=30)lamp(x,-237)
+  for(let x=-127;x<136;x+=24)lamp(x,x===-127?25.9:30)
+  for(let z=-180;z<-28;z+=26)lamp(z===-180?201.9:z>-71?203:204,z===-128?-141:z===-76?-93:z===-50?-60:z)
+  for(let x=-259;x<160;x+=30)if(Math.abs(x)>18)lamp(x,x===131?-234:-237)
   for(const x of [-1,1])for(let i=0;i<6;i++){
     tree(x*(15+i*6),25,5+rand()*1.7,i%4===1?'pink':'green')
     if(i>=4)sphereBollard(x*(2+i*2.1),28)
@@ -306,7 +348,8 @@ export function landscape(){
 }
 function sphereBollard(x,z){cyl(x,.32,z,.23,.64,'#b1b0a5')}
 export function sports(){
-  const line='#f7f5e6',metal='#d9e1e3'
+  const mesh=meshPanels()
+  const line='#f7f5e6'
   function arc(x,z,r,start,end,width=.18){
     gx.beginPath();gx.arc(x,z,r,start,end);gx.strokeStyle=line
     gx.lineWidth=width;gx.stroke()
@@ -324,15 +367,8 @@ export function sports(){
       circle(x,edge-s*v*.209,.17,line)
       const opening=Math.acos(.101*v/(w*.133))
       arc(x,edge-s*v*.209,w*.133,-s*PI/2-opening,-s*PI/2+opening,.19)
-      for(const k of [-1,1]){
-        const px=x+k*3.66
-        box(px,1.24,edge,.13,2.48,.14,line)
-        bar([px,2.48,edge],[px,.08,edge+s*1.66],.083,metal)
-        box(px,.06,edge+.83*s,.1,.1,1.72,metal)
-      }
-      box(x,2.48,edge,7.45,.14,.14,line)
-      box(x,.06,edge+s*1.66,7.4,.1,.09,metal)
     }
+    goals(x,z,v)
   }
   function court(x,z,w,d,tennis=false){
     const u=w/2-.91,v=d/2-1.73
@@ -340,7 +376,18 @@ export function sports(){
     path([[x-u,z-v],[x+u,z-v],[x+u,z+v],[x-u,z+v]],line,.15,true)
     fill(x,z,2*u,.16,line)
     if(tennis){
-      box(x,.5,z,w-.65,1,.06,'#4c5e65');box(x,1,z,w-.62,.06,.07,line)
+      const half=(w-.75)/2
+      for(const t of [-1,1]){
+        cyl(x+half*t,.54,z,.044,1.08,'#366353')
+        block(x+half*t,z,.1,.1)
+        for(let i=0;i<6;i++){
+          const u=x+half*t*i/6,v=x+half*t*(i+1)/6
+          const h=.918+.15*(i/6)**2,top=.918+.15*((i+1)/6)**2
+          mesh.panel(u,z,v,z,.04,h-.04,.074)
+          bar([u,h,z],[v,top,z],.048,line)
+        }
+      }
+      block(x,z,2*half,.062)
       for(const s of [-1,1]){
         fill(x,z+v*s*.535,1.5*u,.15,line)
         fill(x+s*u*.75,z,.15,2*v,line)
@@ -358,33 +405,74 @@ export function sports(){
         fill(x+k*6.43,edge-s*1.36,.15,2.7,line)
       }
       arc(x,hoop,6.54,-s*PI/2-1.39,-s*PI/2+1.39)
-      box(x,1.39,edge+s,.44,2.78,.53,'#316656')
-      bar([x,2.55,edge+s],[x,3.15,hoop+.42*s],.17,'#cae0cc')
-      box(x,3.38,hoop+.42*s,1.75,1.01,.09,'#d8e6df')
-      box(x,3.04,hoop,.5,.08,.51,'#bd4835')
+      // Open steel truss and net, 71590130/d and 71590131/d.
+      const pole=edge+.89*s,board=hoop+.42*s,frame='#20645d'
+      box(x,.14,pole,.87,.28,1.37,frame)
+      block(x,pole,.87,1.37)
+      box(x,1.32,pole,.321,2.64,.38,frame)
+      for(const k of [-1,1]){
+        bar([x+k*.13,.34,pole+s*.58],[x+k*.13,1.55,pole],.066,frame)
+        bar([x,2.27,pole],[x+k*.45,3.33,board],.068,frame)
+        bar([x,2.57,pole],[x+k*.59,3.83,board],.061,frame)
+        box(x+k*.878,3.465,board,.056,1.1,.072,line)
+        box(x,3.465+k*.535,board,1.81,.064,.072,line)
+        box(x+k*.29,3.29,board-s*.046,.041,.46,.039,line)
+        box(x,3.29+.214*k,board-s*.046,.59,.045,.039,line)
+      }
+      box(x,3.465,board,1.717,1.018,.035,'#8dafb3')
+      box(x,3.039,hoop+.343*s,.135,.051,.2,'#be4c28')
+      const point=(i,r,y)=>[x+r*Math.cos(i*PI/8),y,hoop+r*Math.sin(i*PI/8)]
+      for(let i=0;i<16;i++){
+        bar(point(i,.235,3.05),point(i+1,.235,3.05),.024,'#d35529')
+        for(const k of [-1,1])bar(point(i,.229,3.035),point(i+k,.139,2.649),.009,line)
+      }
     }
   }
   athletics()
   grandstand()
-  field(176,120,46,69)
+  field(176,120,46,63.4)
   for(let i=0;i<2;i++)for(let j=0;j<2;j++)court(179.4+i*15.6,-273.3+j*32.3,15.6,32.3)
-  for(let i=0;i<6;i++)for(let j=0;j<2;j++)court(209+i*16.7,102+j*33,16.7,33)
+  for(let i=0;i<6;i++)for(let j=0;j<2;j++)court(209+i*16.7,104+j*31.6,16.7,31.6)
   for(let i=0;i<3;i++)court(275+i*12.1,63,12.1,28,true)
+  // Southern group. Leave gaps along the sideline and behind the baskets
+  // for access from the path, avoiding the 81 m cross street.
+  for(const x of [200.65,234.05,267.45,300.85]){
+    for(const z of [92,110,127,146])courtLamp(x,z)
+  }
+  for(const x of [200.65,300.85]){
+    for(const [a,b] of [[88.2,112],[116,135],[138,151]])mesh.fence(x,a,x,b)
+  }
+  for(const z of [88.19,151.47])for(let i=0;i<6;i++){
+    const x=209+i*16.7
+    mesh.fence(x-(i===0&&z<90?4.08:6.78),z,x+6.78,z)
+  }
+  mesh.finish()
 
 }
 
 export function finishGround(includeOutside=true){
   sportsAccess({path,fill,plaza,crossing})
+  eastVerge({fill,path})
+  courtLinks({fill,path})
   seedPlanting()
   residentialLane(fill,path,circle,crossing)
   diningGarden(fill)
+  mingde(fill)
+  residenceVerge({path,fill,boundary})
+  westRoad({path,fill,tree})
+  hallStreets({path,fill,bank,onWater})
+  ringMarkings({path,fill,level:grade,crossings})
+  northFrontage({path,fill})
   const data=gx.getImageData(0,0,4096,3072)
   const land=(x,z)=>{
     const i=4*(Math.floor((z-Z)*scale)*4096+Math.floor((x-X)*scale))
     return data.data[i+1]>data.data[i]+14&&data.data[i]<172&&data.data[i+2]<109
   }
-  for(let i=0;i<2900;i++){
+  for(const seed of groveSeeds){
+    seedPlanting(seed)
     const x=rand()*616-306,z=rand()*478-327
+    if(managedGrove(x,z)||x>76&&x<110.5&&z>-317&&z<-248)continue
+    if(z>-243&&z< -164&&Math.abs(x-teachingX)<teachingHalf+1.5)continue
     if(shoreReserve(x,z)||!inside(x,z,boundary)||!land(x,z)||onWater(x,z)||intersects(x,z,buildings,3.6))continue
     if(x>-251&&x< -129&&z>-313&&z< -268)continue
     if(z>36&&x< -170){
@@ -401,22 +489,32 @@ export function finishGround(includeOutside=true){
     if(trees.some(t=>Math.hypot(t.x-x,t.z-z)<t.r+1.55))continue
     tree(x,z,4.2+rand()*5.4,pick(['green','green','green','green','green','green','pink','pine','gold','green']))
   }
+  seedPlanting(bankSeed)
   for(let i=0;i<lake.length;i++){
     const [x,z]=lake[i]
-    if(shoreReserve(x,z)||Math.abs(x)<15||x>-64&&x<53&&z>-49||x>75&&x<109&&Math.abs(z+80)<5||Math.hypot(x+128,z+12)<16)continue
+    if(shoreReserve(x,z)||Math.abs(x)<15||x>-64&&x<53&&z>-49||Math.hypot(x+128,z+12)<16)continue
     const [u,v]=lake[(i+1)%lake.length],a=Math.atan2(v-z,u-x)
     const [m,n]=pt(x,z,a,0,-1.1)
     if(i%5===0)rock(m,.24,n,.65+rand(),.3+rand()*.45,.9,'#b4ab91')
     else if(i%3!==0)bush(m,.45,n,.85+rand(),.45+rand()*.41,.96)
     if(i%11===0){
       const [p,q]=pt(x,z,a,0,-5.9)
-      if(land(p,q)&&!intersects(p,q,buildings,2)&&!(Math.abs(p)<61&&q>-47&&q<22))tree(p,q,5+rand()*3,i%4===0?'pink':'green')
+      if(land(p,q)&&!shoreReserve(p,q)&&!intersects(p,q,buildings,2)&&!(Math.abs(p)<61&&q>-47&&q<22)&&!trees.some(t=>Math.hypot(t.x-p,t.z-q)<1.8))tree(p,q,5+rand()*3,i%4===0?'pink':'green')
     }
-    if(i%24===0){
+    if(i%24===0&&!(x>16&&x<96&&z< -74.5&&z> -88)){
       const [p,q]=pt(x,z,a,0,-4)
-      if(!intersects(p,q,buildings,1)&&!(Math.abs(p)<61&&q>-47&&q<22)){bench(p,q,a);lamp(p+1.6,q,0,true)}
+      if(!shoreReserve(p,q)&&!shoreReserve(p+1.6,q)&&!intersects(p,q,buildings,1)&&!(Math.abs(p)<61&&q>-47&&q<22)){bench(p,q,a);lamp(p+1.6,q,0,true)}
     }
   }
+  // 71507207/d and t35_5 show a line of small trees separating the north
+  // bank from the classroom street, with a clearing at the bridgehead.
+  for(let x=19;x<80;x+=6.6){
+    const z=-80.18-.019*(x-19)
+    if(shoreReserve(x,z)||onWater(x,z)||intersects(x,z,buildings,2)||
+        trees.some(t=>Math.hypot(x-t.x,z-t.z)<3.78))continue
+    tree(x,z,5.86+.84*Math.cos(x*2),'green')
+  }
+  scene.userData.planting=plantLayers({land,onWater,boundary,roads,lake})
   for(const b of buildings){
     shadow(b.cx,b.cz,b.w,b.d,b.a)
   }
@@ -431,7 +529,7 @@ export function finishGround(includeOutside=true){
     for(let j=0;j<3;j++)pixels.data[i+j]+=k
   }
   gx.putImageData(pixels,0,0)
-  const material=new T.MeshLambertMaterial({map:texture(gx)})
+  const material=groundSurface(texture(gx))
   // Sub-metre paving seams and aggregate complement the campus-scale map.
   material.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
@@ -445,13 +543,19 @@ export function finishGround(includeOutside=true){
       float fade=1.-smoothstep(.05,.3,max(scale.x,scale.y));
       // Aggregate belongs to the ground, not to screen pixels. Attenuate
       // the finest pattern when a pixel spans more than one stone.
-      float noise=fract(52.982*fract(dot(floor(world*40.),vec2(.06711,.005837))));
+      vec2 aggregate=texture2D(normalMap,vNormalMapUv).rg;
+      float noise=clamp(.5+dot(aggregate-.5,vec2(3.37,2.16)),0.,1.);
       float grit=1.-smoothstep(.015,.128,max(scale.x,scale.y));
-      float road=1.-smoothstep(.02,.082,abs(diffuseColor.g-diffuseColor.r)+abs(diffuseColor.b-diffuseColor.g));
+      float road=(1.-paved)*(1.-smoothstep(.02,.082,abs(diffuseColor.g-diffuseColor.r)+abs(diffuseColor.b-diffuseColor.g)));
       float blade=smoothstep(.03,.16,diffuseColor.g-diffuseColor.r);
-      float mottling=sin(world.x*.94+world.y*.4)*sin(world.y*.86-world.x*.16);
-      float shade=blade*(.043*mottling+.022*sin(world.x*3.55+sin(world.y*2.3)));
-      diffuseColor.rgb*=1.+shade-paved*line*fade*.22+(.5-noise)*grit*(.12+road*.22+blade*.27);
+      vec2 turf=texture2D(normalMap,vNormalMapUv*.091).rg-.5;
+      float mottling=sin(world.x*.94+world.y*.4+1.46*sin(world.y*.27))*sin(world.y*.86-world.x*.16);
+      float shade=blade*(.045*mottling+.026*sin(world.x*3.55+sin(world.y*2.3))+.69*turf.r+.32*turf.g);
+      float slab=fract(52.982*fract(dot(floor(cell),vec2(.0731,.00867))))-.5;
+      diffuseColor.rgb*=1.+shade+paved*(slab*.055-line*.26)*fade+(.5-noise)*grit*(.12+road*.24+blade*.31);
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor=clamp(.85-.17*paved+.066*road+.12*blade+.06*noise*grit+.14*paved*line*fade,.62,.99);
     `)
   }
   // Subdivide at grade changes only. Retain UVs throughout the site and
@@ -459,12 +563,13 @@ export function finishGround(includeOutside=true){
   const xs=[X,...Array.from({length:65},(_,i)=>-278+2*i),3.3,3.33,12.37,12.4,...Array.from({length:33},(_,i)=>87+i*2),X+W]
   const zs=[Z,...Array.from({length:25},(_,i)=>-226+2*i),...Array.from({length:68},(_,i)=>-176+2*i),89,89.03,98.47,98.5,Z+H]
   xs.push(...stadiumXs,...bikeXs);zs.push(...stadiumZs,...bikeZs)
+  xs.push(...rampXs);zs.push(...rampZs)
   xs.sort((a,b)=>a-b);zs.sort((a,b)=>a-b)
   const terrain=new T.PlaneGeometry(W,H,xs.length-1,zs.length-1)
   const {position:pos,uv}=terrain.attributes
   for(let i=0;i<pos.count;i++){
     const x=xs[i%xs.length],z=zs[Math.floor(i/xs.length)]
-    pos.setXYZ(i,x-X-W/2,Z+H/2-z,x>3.3&&x<12.4&&z>89&&z<98.5?-2.46:bikeBed(x,z)??grade(x,z))
+    pos.setXYZ(i,x-X-W/2,Z+H/2-z,x>3.3&&x<12.4&&z>89&&z<98.5?-2.46:rampFloor(x,z)??bikeBed(x,z)??grade(x,z))
     uv.setXY(i,(x-X)/W,1-(z-Z)/H)
   }
   // Remove the campus plane inside the athletics excavation. Dedicated wall
@@ -480,6 +585,18 @@ export function finishGround(includeOutside=true){
   const ground=new T.Mesh(terrain,material)
   ground.rotation.x=-PI/2;ground.position.set(X+W/2,0,Z+H/2);ground.receiveShadow=true
   scene.add(ground)
+  // Interpolate the exact terrain triangles beneath each curb vertex. This
+  // also follows the steep diagonal street on the west of Chongshan.
+  function level(x,z){
+    if(x< -279||x> -149||z< -216||z> -40)return 0
+    const i=xs.findIndex(k=>k>x),j=zs.findIndex(k=>k>z)
+    const a=(j-1)*xs.length+i-1,b=a+xs.length
+    const u=(x-xs[i-1])/(xs[i]-xs[i-1]),v=(z-zs[j-1])/(zs[j]-zs[j-1])
+    if(u+v<=1)return (1-u-v)*pos.getZ(a)+u*pos.getZ(a+1)+v*pos.getZ(b)
+    return (u+v-1)*pos.getZ(b+1)+(1-u)*pos.getZ(b)+(1-v)*pos.getZ(a+1)
+  }
+  streetEdges({roads,bank,crossings,level})
+  campusFence(level)
   if(includeOutside)box(0,-6.2,0,4600,2,4600,'#829f62')
 }
 
@@ -537,7 +654,8 @@ function northStreets(){
   path(access,stone,10.2);path(access,edge,7.35);path(access,grey,6.91)
   for(const s of [-1,1]){
     const x=-215+s*3.59
-    box(x,.072,-212,.19,.144,58,stone)
+    for(const [a,b] of [[-241,-215.6],[-208.4,-199.6],[-194.1,-183]])
+      box(x,.072,(a+b)*.5,.19,.144,b-a,stone)
     fill(x-s*.5,-212,.13,57,edge)
   }
   for(let j=0;j<7;j++)fill(-215,-215+.89*j,5.9,.39,edge)
@@ -547,7 +665,7 @@ function northStreets(){
   fill(-198.5,-196.9,17.2,4.21,stone)
   fill(-164.5,-201,3.36,42,stone)
   for(let j=-5;j<=5;j++)fill(-185+j*.89,-197,.38,4,edge)
-  for(const z of [-205,-183,-155]){
+  for(const z of [-207,-183]){
     for(const s of [-1,1]){
       const x=-92+s*5.21
       box(x,.066,z,.27,.132,16.2,edge)

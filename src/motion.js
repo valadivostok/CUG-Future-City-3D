@@ -8,7 +8,10 @@ import {onWater,boundary} from './ground.js'
 import {surface as bridgeSurface} from './library.js'
 import {grade} from './terrain.js'
 import {csFloor} from './chongshan-site.js'
+import {rampFloor} from './zhi-plan.js'
 export function surface(x,z,current=0){
+  const ramp=rampFloor(x,z)
+  if(ramp!==undefined)return ramp
   const cs=csFloor(x,z)
   if(cs!==undefined)return cs
   if(inBowl(x,z))return stadiumSurface(x,z)
@@ -97,6 +100,15 @@ export function controls(view,camera,changed,onSelect){
   function go(id,walk=walking){
     walking=walk;current=id;moved=false
     animate(preset(id,walking));onSelect(id,walking)
+  }
+  function visitWalk(x,z,target,instant=false){
+    resetInput()
+    current=-1;walking=true;moved=true
+    ;[x,z]=nearby(x,z)
+    const pose=compose([x,eyeLevel+surface(x,z),z],target)
+    if(instant){p=pose;tour=null}
+    else animate(pose)
+    onSelect(current,true)
   }
   function selectMode(walk){
     if(walking===walk)return
@@ -275,5 +287,5 @@ export function controls(view,camera,changed,onSelect){
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
     return {p,walking,current,touring:!!tour}
   }
-  return {go,moveTo,selectMode,north,zoom,tick,resetInput,overview}
+  return {go,moveTo,visitWalk,selectMode,north,zoom,tick,resetInput,overview}
 }

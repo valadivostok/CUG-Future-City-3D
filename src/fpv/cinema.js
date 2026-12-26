@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {horizon} from './horizon.js'
-import {scene,flush} from '../world.js'
+import {scene,flush,sceneLOD} from '../world.js'
+import {preference,remember,lighting,aoCode,optics,depthBuffer,configure} from '../quality.js'
 import {landscape,sports,finishGround} from '../ground.js'
 import {library} from '../library.js'
 import {makeBuildings} from '../buildings.js'
@@ -13,13 +14,11 @@ import {readingLights} from '../library-finish.js'
 // One depth-aware motion pass. Only samples at a comparable depth contribute,
 // so railings, poles and the edge of a roof stay separate from the horizon.
 function finishingPass(){
- const target=new T.WebGLRenderTarget(1,1,{samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
- target.texture.colorSpace=T.SRGBColorSpace
- target.userData={fpv:true}
+ const target=depthBuffer()
  const quad=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const mat=new T.ShaderMaterial({uniforms:{
    rgb:{value:target.texture},zbuf:{value:target.depthTexture},reproject:{value:new T.Matrix4()},
-   dims:{value:new T.Vector2()},shutter:{value:0},fade:{value:1}},
+   dims:{value:new T.Vector2()},shutter:{value:0},fade:{value:1},optics:{value:new T.Vector4()},taps:{value:0}},
    depthTest:false,depthWrite:false,toneMapped:false,
    vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
    fragmentShader:`
@@ -28,6 +27,7 @@ function finishingPass(){
    uniform mat4 reproject;
    uniform vec2 dims;
    uniform float shutter,fade;
+   ${aoCode}
    void main(){
      vec3 c=texture2D(rgb,st).rgb;
      float z=texture2D(zbuf,st).r;
@@ -47,6 +47,7 @@ function finishingPass(){
        }
        c=sum/weight;
      }
+     c*=contact(st,z);
      // Gentle shoulder and warm highlights. Preserve mauve in shaded stone.
      vec2 edge=st-.5;
      float y=dot(c,vec3(.2126,.7152,.0722));
@@ -59,7 +60,8 @@ function finishingPass(){
      #include <colorspace_fragment>
    }`})
  quad.add(new T.Mesh(new T.PlaneGeometry(2,2),mat))
- return {target,finish(renderer,camera,prev,fade,shutter){
+ return {target,dispose(){target.dispose();mat.dispose();quad.children[0].geometry.dispose()},finish(renderer,camera,prev,fade,shutter,profile){
+  optics(mat.uniforms,camera,profile)
   mat.uniforms.dims.value.set(target.width,target.height)
   mat.uniforms.fade.value=fade;mat.uniforms.shutter.value=shutter
   mat.uniforms.reproject.value.copy(prev.projectionMatrix).multiply(prev.matrixWorldInverse).multiply(camera.matrixWorld).multiply(camera.projectionMatrixInverse)
@@ -121,25 +123,22 @@ export async function studio(canvas,offline){
  const sun=new T.DirectionalLight(0xffb062,1.69)
  sun.position.set(-435,156,-152);sun.target.position.set(0,0,-86)
  sun.castShadow=true
- const s=sun.shadow
- s.mapSize.setScalar(Math.min(compact?2048:4096,renderer.capabilities.maxTextureSize))
- Object.assign(s.camera,{left:-357,right:357,top:254,bottom:-219,near:4,far:1020})
- s.camera.updateProjectionMatrix();s.bias=-.000078;s.normalBias=.105
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
- renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true
  scene.fog=new T.FogExp2('#e2b79e',.00195)
  scene.add(fill,sun,sun.target)
  landscape();sports();await makeBuildings();library();makeGate();finishGround();flush()
  const setEvening=makeSky(),water=makeWater(compact),entrance=entryReflection(compact)
  setEvening(1);readingLights(1)
  horizon(scene)
- // Keep the same high-detail batches throughout the shot. No LOD popping.
- const {target,finish}=finishingPass()
+ const rig=lighting(renderer,scene,fill,sun,setEvening.sky,water,entrance)
+ let profile=rig.update(preference(offline),1)
+ const {target,finish,dispose}=finishingPass()
+ addEventListener('pagehide',e=>{
+   if(!e.persisted){dispose();rig.dispose();renderer.dispose()}
+ })
  const drawName=placeNames(renderer,offline)
  function resize(w,h){
   renderer.setSize(w,h,false)
-  target.samples=Math.min(compact?2:4,renderer.capabilities.maxSamples)
-  target.setSize(w,h)
+  configure(target,w,h,profile.samples)
   camera.aspect=previous.aspect=w/h
  }
  function set(c,pose){
@@ -152,10 +151,15 @@ export async function studio(canvas,offline){
    if(renderer.getContext().isContextLost())throw new Error('WebGL context lost')
    set(camera,pose);set(previous,prev)
    scene.fog.density=.00203/(1+T.MathUtils.smoothstep(pose.p[1],22,310)*1.53)
+   // Offline output keeps every original instance for the entire flight.
+   if(!offline)sceneLOD(camera.position,profile.lod)
    water(time,true,1);entrance(camera)
    renderer.setRenderTarget(target);renderer.render(scene,camera)
-   finish(renderer,camera,previous,fade,shutter)
+   finish(renderer,camera,previous,fade,profile.ao?shutter:0,profile)
    drawName(label,camera.aspect)
  }
- return {render,resize,camera,renderer}
+ return {render,resize,camera,renderer,profile,quality(name){
+   profile=rig.update(name,1);remember(name)
+   return profile
+ }}
 }

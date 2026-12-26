@@ -1,3 +1,5 @@
+import {overlook} from './library-banks.js'
+import {keepApproaches} from './east-footbridge.js'
 import * as T from 'three'
 import {scene,canvas,texture,box,block,bar,inside,pt,cyl,sign,sphere,bush,tree,trees,glow} from './world.js'
 import {onWater} from './ground.js'
@@ -7,13 +9,13 @@ import {onWater} from './ground.js'
 const edge=[[-121,-3.6],[-115,-3.6],[-108,1.6],[-96,1.6],[-89,.1],[-82,-2],[-77,-6],[-77,-13],[-69,-13],[-69,-21],[-62,-21],[-62,-28]]
 const floors=[],slopes=[]
 export function shoreReserve(x,z){
-  return bridgeFootprint(x,z,1.35)||Math.hypot(x-181.24,z+169.28)<5.9||
+  return keepApproaches(x,z)||bridgeFootprint(x,z,1.35)||Math.hypot(x-181.24,z+169.28)<5.9||
     (x>=-122&&x<=-55&&z>=-29&&z<=13)||
     (x>149&&x<184&&z>-153&&z< -111)||
     (x>-113&&x< -95&&z>-71&&z<-46)
 }
 export function shoreLevel(x,z){
-  if(!shoreReserve(x,z)&&!(x>=-104.2&&x<=-99.8&&z>=13&&z<=14.25)&&
+  if(!(x>=8.25&&x<=15.16&&z>=-83.85&&z<=-77.39)&&!shoreReserve(x,z)&&!(x>=-104.2&&x<=-99.8&&z>=13&&z<=14.25)&&
       !(x>=153&&x<=190&&z>=-118&&z< -108))return 0
   if(bridgeFootprint(x,z,0))return bridgeHeight((x+z+44)*Math.SQRT1_2)
   let h=0
@@ -194,7 +196,7 @@ function shelter(group,x,z,a,n,wood,stone){
   for(let i=0;i<9;i++)slab(0,3.36,-2.36+i*.42,w+2.09,.072,.13,'#adb9be')
 }
 
-// 71590151/f,b,l,d and 71472801/f. The transverse bridge by the library
+// 71590151/f,b,l,d and 71472801/f. The pedestrian bridge by the library
 // remains independent. This diagonal crossing joins the teaching court to the
 // park at the southwest inlet of the third basin.
 const bridgeAngle=Math.PI/4,bridgeLength=18.2,bridgeWidth=8.5,deckHeight=.86
@@ -397,6 +399,8 @@ export function shore(){
   // A change of material across the right-angle return on the library side.
   strip(group,edge,0,1.78,.313,stone,6)
   strip(group,edge,1.78,4.47,.311,stone)
+  // Intermediate stone tread at the junction with the west bank return.
+  strip(group,[[-62.04,-28.462],[-58.03,-28.462]],0,.463,.212,stone)
   // A low plinth continues below the stepped walk, hiding the old curved
   // waterfront at the inside corners without moving the navigable channel.
   strip(group,edge,3.4,6.15,.145,stone,1,7)
@@ -424,6 +428,7 @@ export function shore(){
   pierInlays(group)
   wetlandReturn(group,stone)
   pondReturn(group,stone)
+  overlook((path,a,b,h)=>strip(group,path,a,b,h,wood))
   joinPaving(group)
   scene.add(group)
 }
@@ -487,7 +492,7 @@ function bridgeGarden(group,rng){
   g.setIndex(idx);g.computeVertexNormals()
   const m=new T.Mesh(g,new T.MeshLambertMaterial({map:texture(ctx),alphaTest:.33,side:T.DoubleSide,vertexColors:true}))
   m.name='观水桥 · 垂柳';m.receiveShadow=true;group.add(m)
-  for(const [u,v,h] of [[13,6.35,6.25],[19,7.25,8.2],[18,-6.96,6.7],[24,-7.68,7.23],[-16,-6.42,6.13],[-16,6.81,6.7],[-24,-8.47,7.11]]){
+  for(const [u,v,h] of [[13,6.35,6.25],[19,7.25,8.2],[18,-6.96,6.7],[24,-7.68,7.23],[-16,-6.42,6.13],[-13.8,5.91,6.7],[-24,-8.47,7.11]]){
     const [x,z]=guanPoint(u,v)
     if(onWater(x,z))continue
     tree(x,z,h)

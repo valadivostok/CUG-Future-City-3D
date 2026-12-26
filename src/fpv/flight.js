@@ -1,8 +1,9 @@
 import * as T from 'three'
 import {studio} from './cinema.js'
+import {pixelRatio} from '../quality.js'
 import {locate,caption} from './locations.js'
 import {mountControls} from './controls.js'
-import {scene} from '../world.js'
+import {scene,sceneLOD} from '../world.js'
 import track from '../../output/fpv/flight_path.json'
 import timeline from '../../output/fpv/timeline.json'
 const {frames,fps,duration}=track
@@ -60,7 +61,9 @@ function createGuard(){
  return safe
 }
 async function start(){
- const {camera,resize,render,renderer}=await studio(canvas,offline)
+ const studioView=await studio(canvas,offline)
+ const {camera,resize,render,renderer}=studioView
+ let profile=studioView.profile
  const fade=t=>1-.91*T.MathUtils.smoothstep(t,duration-1.22,duration+.07)
  function draw(t,hz=60){
    const pose=at(t)
@@ -75,7 +78,11 @@ async function start(){
  const pos=new T.Vector3(),speed=pos.clone(),wish=pos.clone(),test=pos.clone(),orient=new T.Quaternion()
  function free(dt,keys,dx,dy,reset){
    if(reset){
-    if(!safe)safe=createGuard()
+    if(!safe){
+      // Build against full-resolution clusters, not the last view's LOD.
+      sceneLOD(camera.position,Infinity)
+      safe=createGuard()
+    }
     pos.copy(camera.position);speed.set(0,0,0)
     const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ')
     heading=e.y;pitch=e.x;roll=e.z;simTime=previousT
@@ -102,13 +109,14 @@ async function start(){
    render(pose,pose,simTime)
  }
  function fit(){
-   const w=innerWidth,h=innerHeight,k=Math.min(devicePixelRatio,1.65,Math.sqrt(2400000/(w*h)))
+   const w=innerWidth,h=innerHeight,k=pixelRatio(profile,w,h)
    resize(Math.round(w*k),Math.round(h*k))
  }
  fit();window.addEventListener('resize',fit)
  draw(0)
  document.querySelector('#loading')?.remove()
- const audio=window.musicData?new Audio('data:audio/mpeg;base64,'+window.musicData):null
- mountControls({canvas,audio,duration,chapters:timeline.chapters,draw:t=>{previousT=t;draw(t)},free,homeURL:'index.html',exportURL:null})
+ const audio=new Audio('data:audio/mpeg;base64,'+window.musicData)
+ mountControls({canvas,audio,duration,chapters:timeline.chapters,draw:t=>{previousT=t;draw(t)},free,homeURL:'index.html',exportURL:'../output/fpv/CUG_Future_City_FPV_4K.mp4',
+   profile:profile.name,setQuality:name=>{profile=studioView.quality(name);fit()}})
 }
 start().catch(e=>{console.error(e);window.launchError=String(e);document.querySelector('#loading').textContent='启动失败 · '+e.message})

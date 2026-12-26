@@ -19,7 +19,7 @@ const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="'+(['play','pau
 const two=n=>String(n).padStart(2,'0')
 const time=s=>two(Math.floor(s/60))+':'+two(Math.floor(s%60))
 
-export function mountControls({canvas,audio,duration,chapters,draw,free,exportURL,homeURL}){
+export function mountControls({canvas,audio,duration,chapters,draw,free,exportURL,homeURL,profile,setQuality}){
   const hud=document.createElement('div')
   hud.id='fpv'
   const b=(id,label,glyph,text='')=>'<button type="button" data-id="'+id+'" aria-label="'+label+'" title="'+label+'">'+(glyph?icon(glyph):'')+text+'</button>'
@@ -49,6 +49,9 @@ export function mountControls({canvas,audio,duration,chapters,draw,free,exportUR
           <span class="fpv-touch">左侧移动 · 拖动画面转向</span>
         </div>
         <div class="fpv-space"></div>
+        <select data-id="quality" aria-label="飞行画质" title="飞行画质">
+          <option value="performance">性能</option><option value="balanced">均衡</option><option value="high">高质量</option>
+        </select>
         <div class="fpv-auto">${b('rate','播放速度',null,'1×')}</div>
         ${b('hide','隐藏界面 · H，轻触画面恢复','hide')}
       </div>
@@ -61,14 +64,13 @@ export function mountControls({canvas,audio,duration,chapters,draw,free,exportUR
     <section hidden data-id="rateMenu" class="fpv-panel"><h2>播放速度</h2></section>
     <section hidden data-id="exportMenu" class="fpv-panel">
       <h2>导出影片</h2>${b('close','关闭','close')}
-      <a data-id="download" download>${icon('export')} 下载 MP4</a>
-      <p>在工程根目录运行以下命令，可离线重新渲染影片。</p>
+      <a data-id="download" download>${icon('export')} 下载已有 MP4</a>
+      <p>已有影片保留导出时的场景。要使用当前模型，请在工程根目录运行以下命令重新渲染。</p>
       <code>node scripts/fpv/render.mjs final</code>
     </section>
     <div data-id="notice" hidden role="status"></div>`
   const el=Object.fromEntries([...hud.querySelectorAll('[data-id]')].map(e=>[e.dataset.id,e]))
   document.body.append(hud)
-  if(!audio)el.sound.hidden=true
   el.home.href=homeURL||'index.html'
   if(exportURL)el.download.href=exportURL
   else el.download.hidden=true
@@ -79,6 +81,9 @@ export function mountControls({canvas,audio,duration,chapters,draw,free,exportUR
   let t=0,rate=1,last=performance.now(),stale=true,reset=false,frame,hideTimer,msgTimer
   let panel=null,owner=null,current=-1,elapsed='',soundReady=false,playId=0,base=0,epoch=0
   const keys=new Set(),touchKeys=new Set(),held=new Set()
+  el.quality.hidden=!setQuality
+  el.quality.value=profile||'balanced'
+  on(el.quality,'change',()=>{setQuality(el.quality.value);stale=true;reveal();canvas.focus({preventScroll:true})})
   const mobile=matchMedia('(pointer: coarse), (max-width: 730px)')
   const label=(elem,title,glyph)=>{
     elem.title=title
@@ -135,7 +140,7 @@ export function mountControls({canvas,audio,duration,chapters,draw,free,exportUR
     label(el.play,action+' · 空格',playing?'pause':t>=duration?'replay':'play')
     label(el.start,action+'影片',t>=duration?'replay':'play')
     el.start.hidden=playing||fly||dragging||t>0&&t<duration
-    label(el.sound,(audio?.muted?'开启音乐':'静音')+' · M',audio?.muted?'mute':'sound')
+    label(el.sound,(audio.muted?'开启音乐':'静音')+' · M',audio.muted?'mute':'sound')
     el.free.setAttribute('aria-pressed',String(fly))
     el.auto.setAttribute('aria-pressed',String(!fly))
     hud.classList.toggle('fpv-flying',fly)
@@ -172,17 +177,16 @@ export function mountControls({canvas,audio,duration,chapters,draw,free,exportUR
     }
     return button
   })
-  const cut=()=>{playId++;soundReady=false;audio?.pause()}
+  const cut=()=>{playId++;soundReady=false;audio.pause()}
   const clock=()=>{base=t;epoch=performance.now()}
   const reposition=()=>{
-    try{if(audio)audio.currentTime=t}catch{}
+    try{audio.currentTime=t}catch{}
     clock()
   }
   function music(){
-    if(!audio)return clock()
     const id=++playId
     reposition()
-    if(audio)audio.playbackRate=rate
+    audio.playbackRate=rate
     // Use the audio hardware clock as the playhead once playback starts.
     // If the local soundtrack is unavailable the monotonic clock takes over.
     soundReady=false
@@ -207,13 +211,13 @@ export function mountControls({canvas,audio,duration,chapters,draw,free,exportUR
   function seek(value){
     t=Math.min(duration,Math.max(0,value));reposition();stale=true
     if(t>=duration)pause()
-    else if(playing&&audio?.paused)music()
+    else if(playing&&audio.paused)music()
     update();syncTimeline()
   }
   const toggle=()=>playing?pause():play()
   const sound=()=>{
-    audio.muted=!audio?.muted
-    if(!audio?.muted&&playing&&audio?.paused)music()
+    audio.muted=!audio.muted
+    if(!audio.muted&&playing&&audio.paused)music()
     update()
   }
   const replay=()=>{seek(0);play()}
@@ -225,7 +229,7 @@ export function mountControls({canvas,audio,duration,chapters,draw,free,exportUR
     on(item,'click',()=>{
       el.rateMenu.querySelector('[aria-current]')?.removeAttribute('aria-current')
       item.setAttribute('aria-current','true')
-      rate=value;clock();if(audio)audio.playbackRate=rate
+      rate=value;clock();audio.playbackRate=rate
       el.rate.textContent=item.textContent;closeMenu(true);reveal()
     })
   }
@@ -318,6 +322,7 @@ export function mountControls({canvas,audio,duration,chapters,draw,free,exportUR
     })
   }
   on(window,'keydown',e=>{
+    if(e.target===el.quality)return
     if(e.ctrlKey||e.metaKey||e.altKey)return
     const code=e.code
     if(code==='Escape'||code==='Tab'){
@@ -328,7 +333,7 @@ export function mountControls({canvas,audio,duration,chapters,draw,free,exportUR
       held.add(code);e.preventDefault();return
     }
     const actions={KeyH:()=>{if(locked){locked=false;reveal()}else hide()},KeyF:fullscreen}
-    if(!fly)Object.assign(actions,{Space:toggle,KeyR:replay,KeyM:()=>audio&&sound(),ArrowRight:()=>seek(t+5),ArrowLeft:()=>seek(t-5),Home:()=>seek(0),End:()=>seek(duration)})
+    if(!fly)Object.assign(actions,{Space:toggle,KeyR:replay,KeyM:sound,ArrowRight:()=>seek(t+5),ArrowLeft:()=>seek(t-5),Home:()=>seek(0),End:()=>seek(duration)})
     if(!actions[code]||code==='Space'&&e.target.matches('button:focus-visible'))return
     e.preventDefault()
     if(!e.repeat||code.startsWith('Arrow'))actions[code]()
@@ -363,5 +368,4 @@ export function mountControls({canvas,audio,duration,chapters,draw,free,exportUR
   update();syncTimeline();frame=requestAnimationFrame(tick)
   return ()=>{cancelAnimationFrame(frame);clearTimeout(hideTimer);clearTimeout(msgTimer);cut();abort.abort();hud.remove()}
 }
-
 

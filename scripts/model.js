@@ -51,7 +51,8 @@ function bake(batch){
   geom.setAttribute('color',new T.BufferAttribute(colors,3,true))
   if(uv)geom.setAttribute('uv',new T.BufferAttribute(uv,2))
   if(idx)geom.setIndex(new T.BufferAttribute(idx,1))
-  return new T.Mesh(geom,new T.MeshStandardMaterial({vertexColors:true,roughness:.85,map:batch.material.map,side:batch.material.side,alphaTest:batch.material.alphaTest}))
+  const m=batch.material
+  return new T.Mesh(geom,new T.MeshStandardMaterial({vertexColors:true,roughness:m.roughness??.85,metalness:m.metalness??0,map:m.map,side:m.side,alphaTest:m.alphaTest}))
 }
 
 window.exportCampus=async()=>{
@@ -70,7 +71,7 @@ window.exportCampus=async()=>{
       }else{
         const mat=m.material
         if(!mat.transparent&&mat.map?.image.width>1500)mat.map.userData.mimeType='image/jpeg'
-        m.material=new T.MeshStandardMaterial({color:mat.color,map:mat.map,vertexColors:!!mat.vertexColors,transparent:mat.transparent,side:mat.side,roughness:.86,alphaTest:mat.alphaTest||(mat.transparent?.15:0)})
+        if(!mat.isMeshStandardMaterial)m.material=new T.MeshStandardMaterial({color:mat.color,map:mat.map,vertexColors:!!mat.vertexColors,transparent:mat.transparent,opacity:mat.opacity,side:mat.side,roughness:.86,alphaTest:mat.alphaTest||(mat.transparent?.15:0)})
         g.add(m)
       }
     }

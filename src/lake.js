@@ -60,7 +60,8 @@ export function makeWater(compact){
         float b=noise(p.yx*vec2(5.,1.04)-t);
         float c=noise(p*vec2(.4,1.4)+t*.6);
         vec2 range=vec2(a*.5+c*.5-.5,b*.59+a*.41-.5);
-        vec2 uv=coords.xy/coords.w+range*vec2(.009,.018);
+        float ripple=(1.-.73*smoothstep(40.,175.,length(cameraPosition-wp)));
+        vec2 uv=coords.xy/coords.w+range*vec2(.007,.015)*ripple;
         vec3 ref=texture2D(tDiffuse,clamp(uv,.002,.998)).rgb;
         float f=pow(1.-abs(viewDir.y),2.);
         float shallow=texture2D(bank,(wp.xz*1.5+vec2(210.,294.))/vec2(512.,320.)).r;
@@ -70,9 +71,9 @@ export function makeWater(compact){
         vec3 shoal=mix(vec3(.095,.116,.056),vec3(.186,.144,.068),variation);
         vec3 base=mix(tint,shoal,shallow)*(.85+variation*.26);
         base=mix(base,base*vec3(1.16,.82,.77),evening);
-        float fresnel=(.128+.53*f)*(1.-shallow*.51);
-        vec3 col=mix(base,ref*vec3(.78,.88,.70),fresnel);
-        col+=vec3(.017,.028,.022)*(a+b+c-1.5);
+        float fresnel=(.15+.59*f)*(1.-shallow*.51);
+        vec3 col=mix(base,ref*vec3(.81,.92,.87),fresnel);
+        col+=vec3(.014,.022,.019)*(a+b+c-1.5)*ripple;
         col+=vec3(.16,.18,.14)*smoothstep(1.7,1.97,b+a)*(.16+c);
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
@@ -87,15 +88,19 @@ export function makeWater(compact){
   water.onBeforeRender=function(...args){
     // A review camera can be rendered between two live frames. Never reuse
     // the previous camera projection or reflection in a different view.
-    if(args[0].getRenderTarget()||updated&&source===args[2])return
+    const rt=args[0].getRenderTarget()
+    if(rt&&!rt.userData?.campus||updated&&source===args[2])return
     source=args[2]
     reflect.apply(this,args)
     updated=true
   }
-  return (time,change,warm)=>{
+  const update=(time,change,warm)=>{
     const uni=water.material.uniforms
     uni.clock.value=time;uni.evening.value=warm
     if(change||last!==warm)updated=false
     last=warm
   }
+  update.resolution=w=>{water.getRenderTarget().setSize(w,Math.round(w*.625));updated=false}
+  update.dispose=()=>{water.material.uniforms.bank.value.dispose();water.dispose()}
+  return update
 }

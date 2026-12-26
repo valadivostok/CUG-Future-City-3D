@@ -64,6 +64,11 @@ function atmosphere(random,evening){
         sky=mix(sky,cloudColor,strength*.92);
         sky+=vec3(1.,.945,.785)*(.63*exp(-dist*19.)+1.-smoothstep(.014,.019,dist));
         gl_FragColor=sRGBTransferEOTF(vec4(sky,1.));
+        #ifdef ENV_CAPTURE
+          vec3 ground=mix(vec3(.155,.178,.124),vec3(.129,.087,.074),evening);
+          gl_FragColor.rgb=mix(ground,gl_FragColor.rgb,smoothstep(-.15,.02,d.y));
+          gl_FragColor.rgb+=vec3(7.,5.45,3.74)*exp(-dist*dist*2600.);
+        #endif
         #include <colorspace_fragment>
       }
     `
@@ -71,6 +76,7 @@ function atmosphere(random,evening){
   sky.renderOrder=999
   sky.frustumCulled=false
   scene.add(sky)
+  return sky
 }
 
 // Separate softly coloured ridges retain some relief beyond the campus fog.
@@ -203,9 +209,11 @@ export function makeSky(){
   let seed=2219
   const random=()=>((seed=Math.imul(1103515245,seed)+12345>>>0)/4294967296)
   const evening={value:0}
-  atmosphere(random,evening)
+  const sky=atmosphere(random,evening)
   ridges(evening)
   perimeter(random)
   shelterbelt(random)
-  return warm=>{evening.value=warm}
+  const set=warm=>{evening.value=warm}
+  set.sky=sky
+  return set
 }

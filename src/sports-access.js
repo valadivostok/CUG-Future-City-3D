@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {scene,canvas,texture,PI,box,bar,cyl,block,bush,tree,bench} from './world.js'
+import {scene,canvas,texture,PI,box,bar,cyl,block,bush,tree,bench,trees} from './world.js'
 import {bowl,promenades} from './bowl-plan.js'
 const pale='#ede8dd',green='#235949',navy='#344f75'
 const {north:N,east:E,south:S,west:W}=bowl
@@ -103,7 +103,11 @@ export function sportsAccess({path,fill,plaza,crossing}){
     const z=N+1.62+3.12*j
     if(z<S-1)tree(E+1.14,z,3.33+.52*Math.sin(j*1.33),'pine',0,false)
   }
-  for(let j=0;j<32;j++)tree(W+1.5+j*2.9,N-.83,3.91+.51*Math.cos(j*1.23),'pine',0,false)
+  for(let j=0;j<32;j++){
+    const x=W+1.5+j*2.9
+    if(!trees.some(t=>Math.hypot(t.x-x,t.z-N+.83)<1.25))
+      tree(x,N-.83,3.91+.51*Math.cos(j*1.23),'pine',0,false)
+  }
   for(const z of [-250,-241,-233,-285,-279,-270,-301,-296]){
     fill(203.8,z,1.54,4.7,'#7d954b')
     tree(203.8,z,3.23+.3*Math.sin(z))

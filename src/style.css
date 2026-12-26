@@ -215,3 +215,5 @@ nav{width:max-content}
 }
 
 #chart button.here{color:white;background:#086957;box-shadow:0 0 0 1.5px #fff,0 2px 5px #09493d55}
+.quality-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 14px;margin:14px 0;background:#edf5f2;border-radius:12px;font-size:14px;font-weight:600;color:#214a43}
+#quality{font:inherit;min-width:125px;color:#135847;padding:6px 10px;border:1px solid #bed3cb;border-radius:8px;background:white;cursor:pointer}

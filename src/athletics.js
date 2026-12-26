@@ -100,7 +100,7 @@ export function athletics(){
   ctx.putImageData(data,0,0)
   const map=texture(ctx)
   map.wrapS=map.wrapT=T.ClampToEdgeWrapping
-  const field=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshLambertMaterial({map}))
+  const field=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({map,roughness:.94}))
   field.rotation.x=-PI/2;field.position.set((W+E)/2,F,(S+N)/2)
   field.name='主运动场 · 跑道与草坪';field.receiveShadow=true;scene.add(field)
   goals(x,z,v,F)
@@ -136,12 +136,28 @@ export function goals(cx,cz,half,base=0){
       bar([px,base+2.44,end],[px,base+2.44,end+s*.75],.041,pole,true)
       bar([px,base+2.44,end+s*.75],[px,base+.045,end+s*1.68],.044,pole,true)
       box(px,base+.046,end+s*.84,.076,.092,1.68,pole)
-      block(px,end,.1,.1)
+      block(px,end+s*.84,.1,1.68)
+      const side=new T.BufferGeometry()
+      side.setAttribute('position',new T.Float32BufferAttribute([
+        px,base+.045,end, px,base+.045,end+s*1.68,
+        px,base+2.44,end+s*.75, px,base+2.44,end
+      ],3))
+      side.setAttribute('uv',new T.Float32BufferAttribute([0,0,1.68/7.32,0,.75/7.32,1,0,1],2))
+      side.setIndex([0,1,2,0,2,3]);side.computeVertexNormals()
+      const panel=new T.Mesh(side,net)
+      panel.name='球门侧网';scene.add(panel)
     }
     bar([cx-3.66,base+2.44,end],[cx+3.66,base+2.44,end],.064,chalk,true)
     box(cx,base+.05,end+s*1.68,7.37,.09,.09,pole)
-    const mesh=new T.Mesh(new T.PlaneGeometry(7.32,Math.hypot(.93,2.4)),net)
-    mesh.rotation.x=-s*Math.atan2(.93,2.4);mesh.position.set(cx,base+1.24,end+s*1.215)
+    block(cx,end+s*1.68,7.32,.1)
+    const roof=new T.PlaneGeometry(7.32,.75)
+    const uv=roof.attributes.uv
+    for(let i=0;i<uv.count;i++)uv.setY(i,uv.getY(i)*.75/2.395)
+    const cap=new T.Mesh(roof,net)
+    cap.rotation.x=-PI/2;cap.position.set(cx,base+2.44,end+s*.375)
+    cap.name='球门顶网';scene.add(cap)
+    const mesh=new T.Mesh(new T.PlaneGeometry(7.32,Math.hypot(.93,2.395)),net)
+    mesh.rotation.x=-s*Math.atan2(.93,2.395);mesh.position.set(cx,base+1.2425,end+s*1.215)
     mesh.name='球门网';scene.add(mesh)
   }
 }

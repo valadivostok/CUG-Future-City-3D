@@ -1,6 +1,10 @@
 import {hall,sw,westDorms,angle as swAngle} from './southwest.js'
 import {residenceEntry,diningRamp} from './living.js'
 import {theatre} from './theatre.js'
+import {academicCourts} from './academic-courts.js'
+import {chongzhiAnnex} from './north-link.js'
+import {teachingCourt,teachingHalf} from './teaching-plan.js'
+import {wallMask,facadeMaterial} from './surfaces.js'
 import axisAsset from './models/axis.glb'
 import axisPlan from './models/axis.json'
 import northAsset from './models/north.glb'
@@ -18,12 +22,13 @@ const S=0, N=PI, E=-PI/2, W=PI/2
 
 // A tile spans eight bays and six storeys. Small variations in blinds, panes and
 // reflections keep neighbouring windows distinct without one mesh per pane.
-function cladding(style) {
+function cladding(style,mask) {
   const ctx=canvas(1024,768)
   let seed=31245
   function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
   function pane(x,y,w,h,n){
+    mask.pane(ctx,x,y,w,h)
     rect(x-2,y-2,w+4,h+4,'#263842')
     const bw=w/n
     for(let i=0;i<n;i++){
@@ -134,8 +139,8 @@ function finishWalls(){
     g.setAttribute('position',new T.Float32BufferAttribute(p,3))
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     g.setIndex(idx);g.computeVertexNormals()
-    const map=cladding(style)
-    const material=new T.MeshLambertMaterial({map,emissiveMap:map,emissive:style==='glass'?0x616f7a:0x292f37})
+    const mask=wallMask(),map=cladding(style,mask)
+    const material=facadeMaterial(map,mask.map,style)
     const mesh=new T.Mesh(g,material)
     mesh.receiveShadow=true
     scene.add(mesh)
@@ -340,7 +345,7 @@ function teaching(){
     b.face(u,y,v+d/2+.008,w,h,'ashlar')
   }
   for(const k of [-1,1]){
-    const x=52,z=-160+40*k
+    const x=52,{z,mid,depth,gate,street}=teachingCourt(k)
     for(const j of [-1,1]){
       const cz=z+j*18.5,t=[x,cz,57,16.5,0]
       block(x,cz,57,16.5,0,true,21.35)
@@ -450,29 +455,33 @@ function teaching(){
       west.box(u,3.5+row*1.35,.38,.99,.91,.055,'#57818c',-.34)
     }
     west.box(screenX,1.5,.196,10.13,.075,.036,'#3b91ac')
-    // East link. Deep-red tile band on two floors, narrow apertures and an
-    // open colonnade down to the path, as seen across 71472801/f.
-    const link=[73.7,z,12.6,20.5,0]
-    overpass(73.7,z,12.6,20.5,3.96,12.43)
-    box(73.7,7.95,z,12.6,7.97,20.5,brick)
-    box(71.2,1.98,z,7.6,3.96,20.5,steel)
-    block(71.2,z,7.6,20.5,0,true,12.2)
-    rooftop(73.7,z,12.6,20.5,11.94,0,'plain')
-    for(const dir of [E,W]){
-      const b=side(link,dir)
-      b.face(0,4,.044,20.48,7.93,'terracotta')
-      const lower=local(dir===W?67.4:75,z,dir)
-      lower.face(0,.18,.06,20.47,3.74,'glass',1,8)
-      for(let i=-3;i<=3;i++){
-        b.face(i*2.26,5.63,.083,.79,4.64,'glass',2,1)
-        b.box(i*2.26-.48,5.55,.138,.18,4.84,.31,brick)
+    // Red projection on the pond side, attached at one end only. Keep
+    // the passage beside it clear all the way up, including the parapet.
+    const wing=[73.7,mid,12.6,depth,0]
+    block(...wing,true,12.52)
+    box(73.7,1.98,mid,12.6,3.96,depth,steel)
+    box(73.7,7.95,mid,12.6,7.98,depth,brick)
+    rooftop(73.7,mid,12.6,depth,11.94,0,'plain')
+    box(73.7,12.08,mid,12.14,.08,depth-.46,'#927569')
+    for(const dir of [E,W,k<0?N:S]){
+      const b=side(wing,dir),w=dir===W||dir===E?depth:12.6
+      b.face(0,.18,.045,w-.06,3.74,'glass',1,6)
+      b.box(0,3.79,.065,w,.18,.18,steel)
+      b.face(0,3.97,.044,w-.02,7.96,'terracotta')
+      for(let i=-2;i<=2;i++){
+        const u=i*w/6
+        b.face(u,5.63,.083,.79,4.64,'glass',2,1)
+        b.box(u-.48,5.55,.138,.18,4.84,.31,brick)
       }
-    }
-    for(const s of [-1,1]){
-      cyl(78.86,2,z+s*6.9,.38,4,stone);block(78.86,z+s*6.9,.76,.76)
+      for(let i=-3;i<=3;i++)b.box(i*(w-.22)/6,0,.079,.21,3.81,.22,stone)
     }
     fill(52,z,22,14,'#8daf56')
     fill(52,z,3.4,18,'#d3cfc3')
+    // Extend the cross path to the dropped kerb without paving over the lane.
+    const end=street-teachingHalf, start=x-1.7
+    fill((start+end)/2,gate,end-start,4.04,'#b4b2a8')
+    fill((start+end)/2,gate,end-start,3.66,'#d5cfc2')
+    for(let u=start+2;u<end;u+=2)fill(u,gate,.1,3.66,'#bdb9af')
     for(const v of [-1,1])tree(52+v*7,z+v*3,6,k===1?'pink':'green')
     fill(18.8,z,6.87,54,'#c2bfba')
     fill(17.51,z-17.06*k,9.21,8.56,'#cec1a9')
@@ -511,7 +520,10 @@ function teaching(){
   box(30.71,16.11,-160,14.14,.26,25.21,'#a2a7a4')
   for(let j=0;j<9;j++){
     const z=-172+j*3
-    box(30.71,15.89,z,14,.13,.14,slate)
+    box(30.71,15.91,z,14,.15,.14,slate)
+    // Nine rafters span eight bays. A ninth diagonal used to jut past
+    // the end of both the lower chord and roof into the southern wing.
+    if(j===8)break
     for(const x of [24.66,36.76]){
       bar([x,15.34,z],[x,15.91,z+1.5],.062,slate)
       bar([x,15.91,z+1.5],[x,15.34,z+3],.062,slate)
@@ -521,8 +533,8 @@ function teaching(){
   fill(42,-160,73,20.57,'#919494')
   for(let j of [-1,1])fill(42,-160+j*6.36,73,6.22,'#c3a98c')
   for(let j of [-1,1])for(let i=0;i<10;i++){
-    fill(32+i*4.57,-160+j*11.23,4.5,2.13,'#7e974c')
-    bush(32+i*4.57,.53,-160+j*11.23,2.21,.47,.86,i%3?'#5b793d':'#708440')
+    fill(32+i*4.57,-160+j*10.67,4.5,1.19,'#7e974c')
+    bush(32+i*4.57,.47,-160+j*10.67,2.21,.432,.556,i%3?'#5b793d':'#708440')
   }
 }
 
@@ -733,6 +745,7 @@ async function north(){
   fill(-60,-285,14,24,'#95af64')
   tree(-60,-285,6.5)
   zhi()
+  chongzhiAnnex(wall)
 
   // Chongyi Hall, 72430212/f+r. The south loggia is set behind a lower
   // louvred bay. The east side steps out towards the courts (71590131).
@@ -809,7 +822,7 @@ async function north(){
     panels.setAttribute('position',new T.Float32BufferAttribute(coords,3))
     panels.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     panels.setIndex(idx);panels.computeVertexNormals()
-    const glazing=texture(sheet),skin=new T.Mesh(panels,new T.MeshLambertMaterial({map:glazing,emissiveMap:glazing,emissive:0x232c34}))
+    const glazing=texture(sheet),skin=new T.Mesh(panels,new T.MeshStandardMaterial({map:glazing,roughness:.28,metalness:.055,emissiveMap:glazing,emissive:0x232c34}))
     skin.receiveShadow=true;scene.add(skin)
     // 71590131/f: lower panel wall projects under a continuous glazed storey.
     mass(161.5,162.69,-305.5,-267.3,0,12.64)
@@ -1360,7 +1373,31 @@ function life(){
     }
     curtain([118.37,9.16],[126.27,9.16],[116.36,10.74],[126.27,10.74],11)
     curtain([135.73,9.16],[143.63,9.16],[135.73,10.74],[145.64,10.74],11)
-    curtain([118.37,-13.78],[118.37,9.16],[116.36,-13.78],[116.36,10.74],20)
+    // Seen broadside across the grove in 71507207/b. A projecting glass
+    // bay rises towards the south. It meets the recessed entry at a return.
+    const westPane=(u,t)=>[115.86-1.14*t,.45+(8.08+4.53*u)*t,-13.78+22.94*u]
+    for(let j=0;j<=20;j++){
+      const u=j/20,v=(j+1)/20
+      bar(westPane(u,0),westPane(u,1),.071,mullion)
+      if(j%4===0){
+        const fin=t=>{const [x,y,z]=westPane(u,t);return [x-.12,y,z]}
+        bar(fin(0),fin(1),.206,bronze)
+      }
+      if(j<20)pane(westPane(u,0),westPane(v,0),westPane(v,1),westPane(u,1),j%8/8)
+    }
+    for(let j=0;j<=5;j++)bar(westPane(0,j/5),westPane(1,j/5),j===5?.165:.069,mullion)
+    for(const u of [0,1]){
+      const p=westPane(u,1),q=westPane(u,0)
+      pane(q,p,[116.04,p[1],p[2]],[116.04,q[1],q[2]])
+    }
+    box(116.97,3.32,9.12,2.27,5.84,.111,ink)
+    box(116.98,.22,-2.31,2.45,.44,23,slate)
+    block(116.66,-2.31,1.71,22.94)
+    const sill=new T.Mesh(new T.BoxGeometry(1.48,.145,23.39),new T.MeshStandardMaterial({color:pearl}))
+    sill.position.set(115.31,10.89,-2.31)
+    sill.rotation.x=-Math.atan2(4.53,22.94)
+    sill.name='弘雅堂 · 西立面斜窗压顶'
+    sill.castShadow=sill.receiveShadow=true;scene.add(sill)
     curtain([143.63,9.16],[143.63,-13.78],[145.64,10.74],[145.64,-13.78],20)
     const c=canvas(512,256)
     for(let i=0;i<8;i++){
@@ -1374,7 +1411,7 @@ function life(){
     geom.setAttribute('position',new T.Float32BufferAttribute(glassPts,3))
     geom.setAttribute('uv',new T.Float32BufferAttribute(glassUV,2))
     geom.computeVertexNormals()
-    const inclined=new T.Mesh(geom,new T.MeshLambertMaterial({map:texture(c),side:T.DoubleSide}))
+    const inclined=new T.Mesh(geom,new T.MeshStandardMaterial({map:texture(c),side:T.DoubleSide,roughness:.26,metalness:.27}))
     inclined.name='弘雅堂 · 转角斜幕墙';inclined.receiveShadow=true;scene.add(inclined)
     box(131,.212,-2.94,27.61,.424,24.32,slate)
     // Three risers and the recessed glass doors visible in 71590144/f.
@@ -1412,11 +1449,9 @@ function life(){
       for(const s of [-1,1])box(x+1.78*s,.236,24.94,.36,.47,.52,stone)
       block(x,21,4.23,8.14)
     }
-    fill(107.51,-15.5,17.69,47.7,'#c2bfb4')
     for(let j=0;j<5;j++){
       const z=-13.3+j*4.58
-      fill(113.63,z,3.1,4.58,'#626962')
-      tree(113.63,z,5.1+j*.23)
+      tree(110.97,z,4.85+.55*Math.sin(j*2.1))
     }
 
     // The short, ochre backstage wing sits against the NORTH wall of the hall.
@@ -1424,6 +1459,11 @@ function life(){
     // of the stage opening when looking south from the timber forecourt.
     const backstage=mass(131,-36.91,30,6.18,0,14.46,clayRed)
     box(131,2.21,-36.99,30.13,4.42,6.2,tile)
+    box(115.938,9.064,-37.34,.145,8.21,5.18,chalk)
+    for(const z of [-39.21,-37.88,-36.55,-35.22]){
+      for(const y of [7.82,11.99])box(115.851,y,z,.058,2.01,.298,ink)
+    }
+    box(115.892,1.31,-34.98,.137,2.62,1.62,ink)
     const back=side(backstage,N)
     back.box(.8,5.23,.085,21.5,7.09,.23,pearl)
     for(const y of [5.27,9.22])for(let j=-4;j<=4;j++){
@@ -1541,7 +1581,7 @@ function life(){
     box(cx,7.14,-30.1,span,.32,3.52,lead)
     box(cx,11.63,-30.1,span,.21,3.52,lead)
     for(let j=0;j<=34;j++)box(146.24+j*.53,6.94,-30.1,.066,.088,3.31,slate)
-    const clearGlass=new T.MeshLambertMaterial({color:'#6192aa',transparent:true,opacity:.43,depthWrite:false,side:T.DoubleSide})
+    const clearGlass=new T.MeshStandardMaterial({color:'#6192aa',roughness:.15,transparent:true,opacity:.43,depthWrite:false,side:T.DoubleSide})
     overpass(cx,-30.1,18.45,3.46,7.13,11.54)
     overpass(172.25,-49.4,15.5,12.32,8.54,13.21)
     const skin=new T.PlaneGeometry(18.45,2.09)
@@ -1561,11 +1601,13 @@ function life(){
       for(let j=0;j<=12;j++)box(146.22+j*1.5,7.8,-30.1+s*1.31,.043,1.02,.055,lead)
     }
 
+    // Timber apron over a continuous hard base. Avoid a bright green
+    // seam under the edge of the 32 mm decking at long viewing distances.
+    fill(149.48,-47.7,29.96,15.4,'#876f5d')
     theatre()
 
     // Surface markings stay between the parking bays and the existing ring road.
     fill(175,-49.4,34,12.38,'#c4c2ba')
-    fill(121,-48.35,28.12,8.19,'#ccc8bb')
     fill(185.72,-43.05,11.82,51.28,'#b6b2a8')
     for(const z of [-36,-28,-21]){
       fill(183.06,z,5.24,6.68,'#71964f')
@@ -2067,7 +2109,7 @@ function gym(){
   fill(x,z,94,76,'#d3d0c6')
   fill(207,z,4.6,87,'#f3e9d8')
   fill(207,z,4.15,87,'#b2594f')
-  fill(211,z,6.7,23,'#c9c6b9')
+  fill(211.84,z,5.02,23,'#c9c6b9')
   for(const v of [-173,-87])fill(209,v,11,3.1,'#d6d4ca')
   for(const s of [-1,1]){
     fill(215,z+s*20,8,23,'#91ab59')
@@ -2319,6 +2361,7 @@ export async function makeBuildings(){
   life()
   dormitories()
   gym()
+  academicCourts()
   finishWalls()
 }
 
@@ -2326,15 +2369,13 @@ export async function makeBuildings(){
 function northwestGate(){
   const x=-264,z=-329
   for(const s of [-1,1]){
-    for(const q of [6.17,8.8,17,25,33]){
+    for(const q of [6.17,8.8]){
       const u=x+s*q
       box(u,1.32,z,.74,2.64,.74,stone);box(u,2.8,z,.67,.28,.67,'#e8dfbe')
       box(u,2.98,z,.83,.09,.83,slate)
       block(u,z,.76,.76)
     }
-    for(const y of [.38,2])box(x+s*20.7,y,z,24,.063,.086,slate)
-    for(let i=0;i<92;i++)box(x+s*(9.3+i*.253),1.24,z,.041,2.08,.044,slate)
-    block(x+20.55*s,z,24.5,.16)
+    // The full perimeter continues from the outer pier of the side gate.
     for(const y of [.28,.82,1.64])box(x+s*5.26,y,z+.35,1.54,.06,.07,'#86959a')
     for(let i=0;i<10;i++)box(x+s*(4.58+.151*i),1,z+.35,.046,1.83,.075,'#aebfc5')
     block(x+s*5.26,z+.35,1.54,.14)

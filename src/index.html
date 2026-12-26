@@ -28,7 +28,7 @@
   <section class="tools glass" aria-label="视图设置">
     <button id="labels" title="隐藏地点标注" aria-pressed="true"><i data-i="tags"></i></button>
     <button id="light" title="切换到黄昏"><i data-i="sun"></i></button>
-    <button id="help" title="操作指南与资料来源"><i data-i="help"></i></button>
+    <button id="help" title="画质设置、操作指南与资料来源"><i data-i="help"></i></button>
     <button id="screen" title="全屏浏览"><i data-i="screen"></i></button>
   </section>
   <button id="north" class="glass" title="朝北">
@@ -59,6 +59,13 @@
   <dialog id="info">
     <button class="close" title="关闭"><i data-i="close"></i></button>
     <h2>漫游指南</h2>
+    <label class="quality-row" for="quality">渲染画质
+      <select id="quality">
+        <option value="performance">性能优先</option>
+        <option value="balanced">均衡</option>
+        <option value="high">高质量</option>
+      </select>
+    </label>
     <section><h3><i data-i="air"></i>空中俯瞰</h3>
     <p>拖动旋转视角，滚轮或双指缩放。按住右键拖动、双指平移，或用 W A S D 移动。双击地面可将镜头中心移到该处。</p></section>
     <section><h3><i data-i="walk"></i>步行漫游</h3>
@@ -69,7 +76,7 @@
     <p>在校园地图中选择校方全景，点「看实景」即可联网打开相应照片。部分建筑只有区域航拍。另可在<a href="https://map.cug.edu.cn/cmipsh5/#/" target="_blank" rel="noopener noreferrer">学校官方地图</a>中选择未来城校区，建议用手机竖屏查看。</p></section>
     <details><summary>模型与照片来源</summary>
       <p>三维模型依据公开规划图和照片手工近似重建，主要展示建筑外观。楼体尺度、局部道路和植被有简化，未复原室内与实时施工变化。</p>
-      <p>全部缩略图均截自本模型。非官方项目，尺寸仅供可视化参考。</p>
+      <p>新增地点缩略图截自本模型，其余地点缩略图来自中国地质大学（武汉）<a href="https://jjc.cug.edu.cn/info/1049/2154.htm" target="_blank" rel="noopener">校区航拍（赵俊明摄）</a>和未来城校区管理办公室「云览未来」的<a href="https://aofcc.cug.edu.cn/ylwl/xxqjjggqy.htm" target="_blank" rel="noopener">公共区域</a>、<a href="https://aofcc.cug.edu.cn/ylwl/xxqjjggqy/1.htm" target="_blank" rel="noopener">镜湖及运动场</a>、<a href="https://aofcc.cug.edu.cn/ylwl/jxjbgl.htm" target="_blank" rel="noopener">教学办公楼</a>、<a href="https://aofcc.cug.edu.cn/ylwl/jxjbgl/1.htm" target="_blank" rel="noopener">体育馆</a>、<a href="https://aofcc.cug.edu.cn/ylwl/xsss.htm" target="_blank" rel="noopener">宿舍</a>与<a href="https://aofcc.cug.edu.cn/ylwl/jgxsst.htm" target="_blank" rel="noopener">食堂</a>。图片权利归原作者所有。</p>
       <p>建模参考了<a href="https://www.cug.edu.cn/info/10847/97498.htm" target="_blank" rel="noopener">校区总平面图</a>和同济设计的<a href="https://www.gooood.cn/library-of-china-university-of-geosciences-wuhan-future-city-campus-tjad.htm" target="_blank" rel="noopener">图书馆</a>、<a href="https://www.gooood.cn/en/3d-garden-school-of-environmental-studies-building-by-tjad.htm" target="_blank" rel="noopener">环境学院</a>项目资料。</p>
     </details>
   </dialog>
